@@ -8,11 +8,11 @@
   <meta name="theme-color" content="#d7f0fc">
   <link rel="icon" href="crystal.svg" type="image/svg+xml">
   <link rel="preload" href="CormorantGaramond_400Regular.woff" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="lagoon.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="studio.webp" as="image" fetchpriority="high">
   <link rel="preload" href="crystal.webp" as="image" fetchpriority="high">
   <link rel="preload" href="aqua.webp" as="image">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="experience.js"></script>
+  <link rel="stylesheet" href="style.css?v=25">
+  <script type="module" src="experience.js?v=25"></script>
 </head>
 <body>
   <header id="masthead">
@@ -21,6 +21,7 @@
       <a href="#flacon" aria-current="location">Флакон</a>
       <a href="#aroma">Об аромате</a>
       <a href="#notes">Ноты</a>
+      <a href="#gallery">Галерея</a>
     </nav>
     <div class="top-tools">
       <button id="sound" type="button" aria-pressed="false" aria-label="Включить звук">
@@ -31,8 +32,8 @@
     </div>
   </header>
   <main>
-    <section class="hero" id="flacon" aria-label="Флакон Versace Man Eau Fraîche">
-      <div class="lagoon" aria-hidden="true"><img src="lagoon.webp" alt="" fetchpriority="high"></div>
+    <section class="hero cinematic" id="flacon" aria-label="Флакон Versace Man Eau Fraîche">
+      <div class="studio" aria-hidden="true"><img src="studio.webp" alt="" fetchpriority="high"></div>
       <div class="veil"></div>
       <div class="stage" id="stage">
         <div class="shadow"></div>
@@ -46,11 +47,21 @@
         <span class="sr" id="instruction">Проведите по флакону или используйте клавиши со стрелками для поворота. Клавиша Ввод собирает или разбирает флакон. Пробел распыляет аромат.</span>
         <div class="sr" role="status" id="status"></div>
       </div>
-      <div class="intro">
+      <div id="cinema" class="film-tools" role="group" aria-label="Показ флакона">
+        <button type="button" class="circle" id="pause" aria-label="Приостановить показ" title="Пауза">
+          <svg class="pause-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.25 5.75v12.5M15.75 5.75v12.5"/></svg>
+          <svg class="play-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></svg>
+        </button>
+        <input type="range" min="0" max="25" step=".1" value="0" id="timeline" aria-label="Позиция показа в секундах">
+        <span class="timecode" aria-hidden="true"><span id="elapsed">0:00</span><span class="slash">/</span>0:25</span>
+        <button type="button" id="skip">Пропустить</button>
+      </div>
+      <div class="intro" id="details">
         <div class="heading">
           <p class="kicker">Versace Man</p>
           <h1 lang="fr">Eau <span>Fraîche</span></h1>
           <p class="volume">Туалетная вода <span></span> 100 мл</p>
+          <p class="scent">Свежесть белого лимона и карамболы сменяется терпкой зеленью кедра и тёплой амброй.</p>
         </div>
         <div class="actions">
           <button type="button" class="primary" id="explode" aria-pressed="false">
@@ -83,7 +94,7 @@
       <div class="story-text reveal">
         <p class="kicker">Об аромате</p>
         <h2 id="story-title">Свежесть<br>Средиземноморья</h2>
-        <p>Первые капли Eau Fraîche пахнут так, словно вы разломили лимон на прохладной коже. К терпкости цедры примешивается сочная, чуть сладкая карамбола.</p>
+        <p>В первые секунды Eau Fraîche напоминает запах свежесрезанной лимонной цедры. За ней проступает сочная карамбола с лёгкой кислинкой.</p>
         <p>Цитрусы уступают место зелени кедра и пряному шалфею. Ближе к коже остаётся мягкий древесный шлейф с тёплой амброй и мускусом.</p>
       </div>
     </section>
@@ -113,13 +124,45 @@
         </article>
       </div>
     </section>
+    <section class="gallery" id="gallery" aria-labelledby="gallery-title">
+      <div class="section-title reveal">
+        <p class="kicker">Галерея</p>
+        <h2 id="gallery-title">Свет и стекло</h2>
+      </div>
+      <div class="stills">
+        <button class="still reveal" type="button" aria-haspopup="dialog">
+          <img loading="lazy" decoding="async" src="riviera.webp" width="1536" height="1024" alt="Флакон на залитой солнцем террасе рядом с лимонами">
+          <span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.4 15.4 5.1 5.1M7.5 10.5h6M10.5 7.5v6"/></svg></span>
+        </button>
+        <button class="still reveal" type="button" aria-haspopup="dialog">
+          <img loading="lazy" decoding="async" src="prisma.webp" width="1122" height="1402" alt="Огранка крышки и серебристая пластина Versace Man крупным планом">
+          <span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.4 15.4 5.1 5.1M7.5 10.5h6M10.5 7.5v6"/></svg></span>
+        </button>
+        <button class="still reveal" type="button" aria-haspopup="dialog">
+          <img loading="lazy" decoding="async" src="notte.webp" width="1122" height="1402" alt="Голубое стекло в луче света на тёмно-синем фоне">
+          <span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.4 15.4 5.1 5.1M7.5 10.5h6M10.5 7.5v6"/></svg></span>
+        </button>
+        <button class="still reveal" type="button" aria-haspopup="dialog">
+          <img loading="lazy" decoding="async" src="salvia.webp" width="1536" height="1024" alt="Открытый флакон, листья шалфея и кедровая стружка">
+          <span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.4 15.4 5.1 5.1M7.5 10.5h6M10.5 7.5v6"/></svg></span>
+        </button>
+      </div>
+    </section>
   </main>
+  <dialog id="viewer" aria-label="Фотографии флакона">
+    <button class="circle" id="dismiss" type="button" aria-label="Закрыть фотографию" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg>
+    </button>
+    <div id="large-photo"></div>
+    <div class="thumbs" id="thumbs" role="group" aria-label="Выбрать фотографию"></div>
+    <div class="sr" id="photo-status" role="status"></div>
+  </dialog>
   <footer>
     <a class="wordmark" href="#flacon" aria-label="Versace, вернуться к флакону">VERSACE</a>
     <span>Man Eau Fraîche</span>
     <a href="#flacon" class="return">К флакону</a>
   </footer>
-  <audio id="sea" src="sea.mp3" preload="none" loop></audio>
+  <audio id="closure" src="closure.mp3" preload="none"></audio>
   <audio id="spritz" src="mist.mp3" preload="none"></audio>
 </body>
 </html>

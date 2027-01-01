@@ -1,4 +1,4 @@
-import { SurfaceRenderer } from './draw.js';
+import { SurfaceRenderer } from './draw.js?v=25';
 import { materials } from './materials.js';
 const {sin,cos,abs,PI}=Math;
 const half=PI/2;
@@ -128,22 +128,22 @@ export class Flacon {
     const m=this.maps, g=this.g;
     const p=frame(s.yaw,s.tilt,s.scale,s.dy);
     const ground=s.dy+s.scale*(.75*cos(s.tilt)+.157*abs(sin(s.tilt)));
-    const water=mix(ground,.77,s.boxOpacity);
-    g.start(time,s.yaw,water);
+    const floorY=mix(ground,.765,s.boxOpacity);
+    g.start(time,s.yaw,floorY);
     if(s.boxOpacity>0)carton(g,m,s,true);
     let pump={hit:[0,-.55],origin:[0,-.56],direction:.4};
     if(s.boxOpacity<1||s.flap>.1){
       pipe(g,p,m,.304*s.pump);
       glassShell(g,p,m,false,-.31,.75,s.yaw);
       pump=chrome(g,m,s.yaw,s.tilt,s.scale,s.dy,s.pump,s.press);
-      const angle=s.yaw-.22*s.cap;
+      const angle=s.yaw-.28*s.cap;
       const pc=frame(angle,s.tilt-.05*s.cap,s.scale,s.dy-.77*s.cap*s.scale);
       glassShell(g,pc,m,true,-.751,-.309,angle);
     }
     if(s.boxOpacity>0)carton(g,m,s,false);
     g.finish();
     const span=abs(cos(s.yaw))+.315*abs(sin(s.yaw));
-    return {pump,ground:water,width:mix(span*s.scale,1.06,s.boxOpacity)};
+    return {pump,ground:floorY,width:mix(span*s.scale,1.06,s.boxOpacity)};
   }
 }
 

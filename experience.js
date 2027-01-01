@@ -1,4 +1,6 @@
-import {Flacon, ease, step, rest} from "./flacon.js";
+import {Flacon, ease, step, rest} from "./flacon.js?v=25";
+import {duration,unpack,neutral} from "./sequence.js?v=25";
+import "./gallery.js?v=25";
 
 const $=s=>document.querySelector(s);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -8,7 +10,7 @@ const shortest=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const stage=$("#stage"), main=$("#target"), nozzle=$("#pump");
 const replay=$("#replay"), toggle=$("#explode"), expand=$("#expand"), mist=$("#mist");
 const status=$("#status"), head=$("#masthead");
-const sound=$("#sound"), sea=$("#sea"), spritz=$("#spritz");
+const sound=$("#sound"), closure=$("#closure"), spritz=$("#spritz");
 const links=[...document.querySelectorAll("nav a")];
 const focusMode=()=>document.body.classList.contains("focused");
 let soundOn=false;
@@ -19,10 +21,22 @@ function audioState(on){
   sound.setAttribute("aria-label",on?"Выключить звук":"Включить звук");
   $("#sound-title").textContent=on?"Звук вкл.":"Звук выкл.";
   if(on){
-    sea.volume=.35;
-    sea.play().catch(()=>audioState(false));
-    spritz.load();
-  }else{sea.pause();spritz.pause()}
+    closure.load();spritz.load();
+    clickSound(.77);
+  }else{closure.pause();spritz.pause()}
+}
+function clickSound(rate=1){
+  if(!soundOn||document.hidden||!visible)return;
+  closure.playbackRate=rate;
+  closure.volume=.52;
+  closure.currentTime=0;
+  closure.play().catch(()=>{});
+}
+function contact(old,now){
+  if(!old||!soundOn)return;
+  if(old.cap<.026&&now.cap>=.026)clickSound(.88);
+  else if(old.cap>.004&&now.cap<=.004)clickSound(1);
+  else if(old.pump>.02&&now.pump<=.02)clickSound(1.16);
 }
 sound.addEventListener("click",()=>audioState(!soundOn));
 
@@ -38,7 +52,8 @@ function updateNav(){
   const position=window.innerHeight*.38;
   let active=0;
   if($("#aroma").getBoundingClientRect().top<=position)active=1;
-  if($("#notes").getBoundingClientRect().top<=position||window.scrollY+innerHeight>=document.documentElement.scrollHeight-4)active=2;
+  if($("#notes").getBoundingClientRect().top<=position)active=2;
+  if($("#gallery").getBoundingClientRect().top<=position||window.scrollY+innerHeight>=document.documentElement.scrollHeight-4)active=3;
   links.forEach((a,i)=>{
     if(i===active)a.setAttribute('aria-current','location');
     else a.removeAttribute("aria-current");
@@ -131,8 +146,7 @@ class Vapour {
 const vapour=new Vapour(mist);
 const bottle=new Flacon($("#model"),$("#reflection"));
 const getTime=()=>performance.now()/1000;
-const neutral={yaw:rest,tilt:.041,cap:0,pump:0,scale:1,dy:0,press:0,boxOpacity:0,boxScale:.94,boxAngle:0,boxY:0,flap:0};
-let pose={...neutral},opening=0,mode="idle",requested=false,ready=false,visible=true;
+let pose={...neutral},mode="idle",requested=false,ready=false,visible=true;
 let turning=null,spin=0,tiltSpeed=0,raf=0,last=0;
 let originPose,transition,shotTime=-1,pressTime=-10;
 let dimensions,unit=1,restStart=0;
@@ -159,10 +173,11 @@ function ui(open){
   main.setAttribute("aria-label",title);
   stage.classList.remove("spray-ready");
 }
-function goal(open,from=pose,instant=false){
+function goal(open,from=pose,instant=false,holdShot=false){
+  if(!holdShot&&hero.classList.contains("cinematic"))displayShot(false);
   ui(open);
   const t=getTime();
-  const duration=instant||reduced.matches?0:open?1.27:1.04;
+  const duration=instant||reduced.matches?0:open?2.16:1.93;
   transition={src:{...from},start:t,duration,open};
   if(open&&Math.abs(Math.cos(from.yaw))<.32){
     transition.yaw=from.yaw+shortest(rest-from.yaw);
@@ -179,77 +194,156 @@ function spray(){
   if(!ready)return;
   const now=getTime();
   if(shotTime>=0||now-pressTime<.26)return;
-  if(pose.cap<.96||pose.pump<.92||mode==="intro"||mode==="replay"){
+  if(pose.cap<.96||pose.pump<.92){
     goal(true);
-    shotTime=now+(reduced.matches?.02:1.16);
+    transition.duration=reduced.matches?0:1.24;
+    shotTime=now+(reduced.matches?.02:1.20);
   }else shotTime=now;
   wake();
 }
+const hero=$("#flacon"), filmTools=$("#cinema"), clock=$("#elapsed"), track=$("#timeline");
+const pauseButton=$("#pause"), skipButton=$("#skip");
+let paused=false, seeking=false, offset=0, anchor=0, lastMark=-1;
+let frozen=false, loading=true, skipRequested=false;
+const shotTimeAt = now => clamp(offset + (paused||frozen||seeking ? 0 : now-anchor),0,duration);
+
+function resizeAfterTransition(){
+  clearTimeout(zoomEnd);
+  zooming=!reduced.matches;
+  zoomEnd=setTimeout(()=>{zooming=false;resize()},zooming?1510:0);
+}
+function displayShot(enabled){
+  const wasShowing=hero.classList.contains("cinematic");
+  if(wasShowing!==enabled)resizeAfterTransition();
+  hero.classList.toggle("cinematic",enabled);
+  filmTools.inert=!enabled;
+  $("#details").inert=enabled;
+  if(!enabled){
+    paused=false;seeking=false;
+    if(filmTools.contains(document.activeElement))main.focus({preventScroll:true});
+  }
+}
+function updateClock(t){
+  const tick=Math.floor(t*10);
+  if(lastMark!==tick){
+    lastMark=tick;
+    if(!seeking)track.value=tick/10;
+    clock.textContent="0:"+String(Math.floor(t)).padStart(2,"0");
+  }
+  track.style.setProperty("--portion",(t/duration*100)+"%");
+}
+function playbackIcon(){
+  pauseButton.classList.toggle("paused",paused);
+  pauseButton.title=paused?"Продолжить":"Пауза";
+  pauseButton.setAttribute("aria-label",paused?"Продолжить показ":"Приостановить показ");
+}
+function setPaused(value){
+  const time=getTime();
+  if(!loading)offset=shotTimeAt(time);
+  anchor=time;paused=value;playbackIcon();wake();
+}
+function stopAtEnd(){
+  mode="idle";
+  pose={...neutral};spin=tiltSpeed=0;
+  restStart=getTime();
+  updateClock(duration);displayShot(false);
+  status.textContent="Флакон собран. Его можно вращать и разбирать.";
+}
+function skip(){
+  if(!ready){skipRequested=true;return}
+  if(mode!=="intro")return;
+  goal(false,pose,false,true);
+  transition.yaw=pose.yaw+shortest(rest-pose.yaw);
+  transition.duration=reduced.matches?0:.94;
+  transition.finishShot=true;
+  filmTools.inert=true;
+}
+skipButton.onclick=skip;
+pauseButton.onclick=()=>{if(mode==="intro"||loading)setPaused(!paused)};
+track.addEventListener("pointerdown",()=>{
+  if(mode!=="intro")return;
+  offset=shotTimeAt(getTime());seeking=true;
+});
+function releaseSeek(){
+  if(!seeking)return;
+  seeking=false;anchor=getTime();wake();
+}
+window.addEventListener("pointerup",releaseSeek);
+window.addEventListener("pointercancel",releaseSeek);
+track.addEventListener("change",releaseSeek);
+track.addEventListener("input",()=>{
+  if(mode!=="intro"&&!loading)return;
+  offset=Number(track.value);anchor=getTime();originPose=null;
+  updateClock(offset);
+  pose=unpack(offset);
+  wake();
+});
+
 function play(fromStart=false){
   if(!ready)return;
-  originPose={...pose};opening=getTime();
-  mode=fromStart?"intro":"replay";
-  status.textContent="Распаковка";
+  if(focusMode())focus(false);
+  originPose=fromStart?null:{...pose};
+  if(!fromStart){paused=false;offset=0}
+  mode="intro";anchor=getTime();
+  frozen=document.hidden;
+  seeking=false;spin=0;tiltSpeed=0;turning=null;
   shotTime=-1;vapour.running=false;
-  vapour.update(opening);
-  spin=0;tiltSpeed=0;turning=null;
+  vapour.update(anchor);
   ui(false);
+  displayShot(true);
+  playbackIcon();updateClock(offset);
+  if(!fromStart)pauseButton.focus({preventScroll:true});
+  status.textContent="Распаковка";
   wake();
 }
-function unpack(t){
-  // The sleeve drops away while the bottle moves up in the same frame.
-  const turn=step(t,.24,1.04);
-  const lid=step(t,.79,1.4);
-  const rise=step(t,1.06,2.52);
-  const lift=step(t,2.48,3.38),release=step(t,3.2,3.9);
-  const replace=step(t,4.48,5.08),seal=step(t,4.94,5.91);
-  const cap=lift-seal,pump=release-replace;
-  const yaw=-.86*turn+.69*step(t,1.25,2.61)+.31*step(t,2.45,3.98)-.303*step(t,4.28,6.12);
-  const scale=(.936+.064*rise)*(1-.328*cap);
-  const bounce=step(t,1.03,1.94)-step(t,1.94,2.65);
-  return {...neutral,boxOpacity:1-step(t,1.69,2.47),boxScale:.97,boxY:1.75*rise,
-    boxAngle:-.86*turn+.42*step(t,1.28,2.5),flap:lid,scale,cap,pump,
-    dy:-.17*bounce+.381*cap*scale,tilt:.041+.114*turn-.095*rise-.019*seal,yaw};
+function advanceShot(time){
+  const t=shotTimeAt(time);
+  const old=pose;
+  pose=unpack(t);
+  if(originPose&&t<.96){
+    const p=step(t,0,.96);
+    const src={...originPose,yaw:shortest(originPose.yaw)};
+    const top=pose.boxY;
+    pose=tween(src,pose,p);
+    pose.boxOpacity=step(p,0,.52);
+    pose.boxY=top+1.67*(1-p);
+    pose.flap=1-step(p,.45,1);
+  }else originPose=null;
+  updateClock(t);
+  if(!seeking&&!paused)contact(old,pose);
+  if(t>=duration&&!seeking)stopAtEnd();
 }
+function suspend(value){
+  if(frozen===value)return;
+  const time=getTime();
+  offset=shotTimeAt(time);anchor=time;frozen=value;
+}
+
 function tween(a,b,t){
   const result={};
   for(const k of Object.keys(b))result[k]=mix(a[k],b[k],t);
   return result;
 }
 function setPose(time,dt){
-  if(mode==="replay"){
-    const p=step(time-opening,0,.68);
-    const start=unpack(0);
-    start.boxY=1.64*(1-p);
-    start.boxOpacity=step(p,0,.58);
-    const src={...originPose,yaw:shortest(originPose.yaw)};
-    pose=tween(src,start,p);
-    pose.boxOpacity=start.boxOpacity;
-    pose.boxY=start.boxY;
-    if(p===1){mode="intro";opening=time}
-  }
-  if(mode==="intro"){
-    const t=time-opening;
-    pose=unpack(t);
-    if(t>6.12){
-      mode="idle";restStart=time;
-      status.textContent="Флакон собран. Его можно вращать и разбирать.";
-    }
-  }
+  if(mode==="intro")advanceShot(time);
   if(mode==="move"){
+    const old=pose;
     const {src,start,open,duration,yaw}=transition;
     const t=duration?(time-start)/duration:1;
     const move=ease(t);
-    const cap=mix(src.cap,open?1:0,open?step(t,0,.68):step(t,.25,1));
-    const pump=mix(src.pump,open?1:0,open?step(t,.49,1):step(t,0,.49));
-    const u=open?step(t,0,.75):step(t,.18,1);
-    pose={...src,cap,pump,scale:mix(src.scale,open?.672:1,u),
-      dy:mix(src.dy,open?.256:0,u),yaw:mix(src.yaw,yaw??src.yaw,move),
-      tilt:mix(src.tilt,clamp(src.tilt,-.16,.19),move),
-      boxOpacity:src.boxOpacity*(1-step(t,0,.48)),boxY:src.boxY+1.48*step(t,0,.63),flap:1};
+    const cap=mix(src.cap,open?1:0,open?step(t,0,.63):step(t,.36,1));
+    const pump=mix(src.pump,open?1:0,open?step(t,.60,1):step(t,0,.38));
+    const scale=1/(1+.513*cap);
+    const correct=1-move;
+    pose={...src,cap,pump,scale:scale+(src.scale-1/(1+.513*src.cap))*correct,
+      dy:.385*cap*scale+(src.dy-.385*src.cap*src.scale)*correct,yaw:mix(src.yaw,yaw??src.yaw,move),
+      tilt:mix(src.tilt,transition.finishShot?neutral.tilt:clamp(src.tilt,-.16,.19),move),
+      boxOpacity:src.boxOpacity*(1-step(t,0,.48)),boxY:src.boxY+1.48*step(t,0,.63),flap:mix(src.flap,1,step(t,0,.27))};
+    contact(old,pose);
     if(t>=1){
       mode="idle";
-      if(!open || !vapour.running)status.textContent=open?"Флакон разобран. Нажмите на дозатор.":"Флакон собран.";
+      if(transition.finishShot)stopAtEnd();
+      else if(!open || !vapour.running)status.textContent=open?"Флакон разобран. Нажмите на дозатор.":"Флакон собран.";
     }
   }
   if(mode==="idle"&&!turning){
@@ -272,11 +366,11 @@ function loop(ms){
   const delta=last?clamp(time-last,0,.05):0;
   last=time;
   setPose(time,delta);
-  dimensions=bottle.render(pose,time);
+  dimensions=bottle.render(pose,mode==="intro"?shotTimeAt(time):duration+clamp(time-restStart,0,.5));
   if(!stage.classList.contains("loaded"))stage.classList.add("loaded");
   const {width,pump,ground}=dimensions;
   const shadow=stage.querySelector(".shadow");
-  const inMotion=mode!=="idle"||turning||spin||tiltSpeed;
+  const inMotion=mode==="move"||(mode==="intro"&&!paused&&!seeking)||turning||spin||tiltSpeed;
   shadow.style.transform="translateY("+((ground-.745)*666.667)+"%) scaleX("+width+")";
   shadow.style.opacity=String(1-.8*clamp((-pose.dy)*7));
   const pad=pose.boxOpacity>.2?.6:Math.max(width*.5+.04,.285);
@@ -314,19 +408,21 @@ function drag(ev){
       if(pose.boxOpacity>.02||Math.abs(pose.cap-(open?1:0))>.01||Math.abs(pose.pump-(open?1:0))>.01){
         goal(open);
         transition.duration=.52;
-      }else mode="idle";
+      }else{
+        mode="idle";ui(open);displayShot(false);
+      }
     }
     d.from=pose.yaw;d.tilt=pose.tilt;
   }
   const time=getTime(),dt=Math.max(.006,time-d.time);
-  const speed=3.45/unit;
+  const speed=2.68/unit;
   const yaw=d.from+dx*speed, tilt=clamp(d.tilt+dy/unit*1.25,-.31,.32);
   if(mode==="move"){
     transition.src.yaw=yaw;transition.src.tilt=tilt;
     delete transition.yaw;
   }
   pose.yaw=yaw;pose.tilt=tilt;
-  spin=clamp(.65*spin+.35*(ev.clientX-d.lastX)*speed/dt,-7,7);
+  spin=clamp(.65*spin+.35*(ev.clientX-d.lastX)*speed/dt,-4.6,4.6);
   tiltSpeed=clamp(.6*tiltSpeed+.4*(ev.clientY-d.lastY)*1.25/(unit*dt),-1,1);
   d.time=time;d.lastX=ev.clientX;d.lastY=ev.clientY;
   wake();
@@ -338,7 +434,7 @@ function end(ev){
   main.classList.remove("grabbed");
   if(getTime()-d.time>.07||reduced.matches)spin=tiltSpeed=0;
   if(!d.moved&&ev.type==="pointerup"){
-    if(d.el===nozzle)spray();else setOpen(!requested);
+    if(d.el===nozzle)spray();else setOpen(mode==="intro"?pose.cap<.5:!requested);
   }
   wake();
 }
@@ -367,9 +463,7 @@ toggle.onclick=()=>{if(ready)setOpen(!requested)};
 replay.onclick=()=>play();
 let zooming=false,zoomEnd;
 function focus(on){
-  zooming=!reduced.matches;
-  clearTimeout(zoomEnd);
-  zoomEnd=setTimeout(()=>{zooming=false;resize()},zooming?1020:0);
+  resizeAfterTransition();
   if(on)window.scrollTo({top:0,behavior:"instant"});
   const actions=$(".actions");
   const heading=$(".heading");
@@ -388,16 +482,17 @@ function focus(on){
   const label=on?"Закрыть просмотр":"Увеличить флакон";
   expand.setAttribute("aria-label",label);expand.setAttribute("title",label);
   expand.setAttribute("aria-pressed",on);
-  for(const e of [$("#aroma"),$("#notes"),$("footer")])e.inert=on;
+  for(const e of [$("#aroma"),$("#notes"),$("#gallery"),$("footer")])e.inert=on;
   menu(false);wake();
 }
 expand.onclick=()=>focus(!focusMode());
 $("header .wordmark").addEventListener("click",()=>{if(focusMode())focus(false)});
 window.addEventListener("keydown",ev=>{
-  if(ev.key==="Escape"){
+  if(ev.key==="Escape"&&!$("#viewer").open){
     if(focusMode())focus(false);
     else if(head.classList.contains("show-menu"))menu(false);
-    else if(requested||mode==="intro")setOpen(false);
+    else if(mode==="intro")skip();
+    else if(requested)setOpen(false);
   }
 });
 const live=new IntersectionObserver(([entry])=>{
@@ -406,16 +501,14 @@ const live=new IntersectionObserver(([entry])=>{
 });
 live.observe(stage);
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden)sea.pause();
-  else{
-    if(soundOn)sea.play().catch(()=>audioState(false));
-    wake();
-  }
+  suspend(document.hidden);
+  if(document.hidden){closure.pause();spritz.pause()}
+  else wake();
 });
 new ResizeObserver(resize).observe(stage);
 window.addEventListener("resize",()=>{resize();updateNav()});
 await bottle.prepare();
 resize();
-ready=true;
-if(!reduced.matches)play(true);
-else wake();
+ready=true;loading=false;
+if(!reduced.matches&&!skipRequested)play(true);
+else{stopAtEnd();wake()}

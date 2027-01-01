@@ -47,13 +47,13 @@ export class SurfaceRenderer {
       attribute vec3 position;
       attribute vec2 st;
       attribute vec3 paint;
-      uniform float reflectPass, water;
+      uniform float reflectPass, floorY;
       varying vec2 uv;
       varying vec3 colour;
       varying vec3 point;
       void main(){
         point=position;
-        float y=mix(position.y,water+(water-position.y)*0.82,reflectPass);
+        float y=mix(position.y,floorY+(floorY-position.y)*0.96,reflectPass);
         gl_Position=vec4(position.x/0.96, -y/1.18, -position.z*.22, 1.);
         uv=st;
         colour=paint;
@@ -65,23 +65,24 @@ export class SurfaceRenderer {
       precision mediump float;
       #endif
       uniform sampler2D tex;
-      uniform float reflectPass, water, turn, time;
+      uniform float reflectPass, floorY, turn, time;
       varying vec2 uv;
       varying vec3 point;
       varying vec3 colour;
       void main(){
         vec2 st=uv;
-        float k=water-point.y;
+        float k=floorY-point.y;
         float alpha=colour.y;
         if (reflectPass > .5){
-          if (k<0. || k>.57)discard;
-          float d=sin(k*105.0+time*2.7+point.x*4.)+sin(k*279.-time*2.15+point.x*3.);
-          st+=vec2(d*.015, d*.024 + .012*sin(k*177.0-time*2.+point.x*13.));
-          alpha*=.57*(1.-smoothstep(.0,.51,k))*(.8+.2*sin(k*158.+point.x*8.+time*2.8));
+          if(k<0. || k>.33)discard;
+          alpha*=.24*(1.-smoothstep(.0,.30,k));
         }
         vec4 c=texture2D(tex,st);
         float ray=point.x + point.y*.37 + turn*.42;
         float spec = .22*exp(-abs(ray-.39)*14.)+.095*exp(-abs(ray+.30)*17.);
+        // A narrow highlight travels across the cut glass as the light moves.
+        float strip = abs(ray-.86*sin(time*.52));
+        spec += .105*exp(-strip*22.);
         vec3 col=c.rgb*colour.x;
         col += (1.0-col)*spec*colour.z;
         gl_FragColor=vec4(col,c.a*alpha);
@@ -98,7 +99,7 @@ export class SurfaceRenderer {
       gl.vertexAttribPointer(loc,count,gl.FLOAT,false,32,offset);
     }
     this.uniforms={};
-    for (const key of ["reflectPass","turn","time","water"])
+    for (const key of ["reflectPass","turn","time","floorY"])
       this.uniforms[key]=gl.getUniformLocation(p,key);
     gl.uniform1i(gl.getUniformLocation(p,"tex"),0);
     gl.enable(gl.BLEND);
@@ -143,7 +144,7 @@ export class SurfaceRenderer {
       const gl=this.gl, u=this.uniforms;
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(u.turn,Math.sin(yaw*2.));
-      gl.uniform1f(u.water,line);
+      gl.uniform1f(u.floorY,line);
       gl.uniform1f(u.time,time);
     }else{
       const ctx=this.ctx;
@@ -209,11 +210,10 @@ export class SurfaceRenderer {
       ctx.clearRect(0,0,w,h);
       this.mirror.style.top=(50+100*this.line)+'%';
       const sourceY=this.canvas.height*.5+s*this.line;
-      for(let y=0;y<h;y+=2){
-        const dx=Math.sin(.35*y+this.time*2.1)+Math.sin(.118*y-this.time*2.7);
-        ctx.globalAlpha=.62*(1-y/h);
-        ctx.drawImage(this.canvas,.16*s,sourceY-y*1.75+dx*3,1.6*s,5,dx*s*.01,y,w,2);
-      }
+      ctx.save();
+      ctx.scale(1,-1);
+      ctx.drawImage(this.canvas,.16*s,sourceY-.54*s,1.6*s,.54*s,0,-h,w,h);
+      ctx.restore();
     }
   }
 }
