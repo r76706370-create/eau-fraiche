@@ -1,4 +1,4 @@
-import { SurfaceRenderer } from './draw.js?v=25';
+import { SurfaceRenderer } from './draw.js?v=40';
 import { materials } from './materials.js';
 const {sin,cos,abs,PI}=Math;
 const half=PI/2;
@@ -6,7 +6,8 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const limit=(u,min=0,max=1)=>Math.max(min,Math.min(max,u));
 export const ease=(t)=>{t=limit(t);return t*t*(3-2*t)};
 export const step=(t,start,end)=>ease((t-start)/(end-start));
-export const rest=-.163;
+export const rest=-.163, capTravel=.682;
+const pumpTravel=.251;
 
 // Project a point in the local coordinates of a rigid part. Depth is
 // retained for layer placement, while the long-lens view keeps lines parallel.
@@ -75,7 +76,7 @@ function chrome(g,m,angle,tilt,scale,dy,pump,press) {
       g.quad(p(x0,top,-z0),p(x1,top,-z1),p(x1,top,z1),p(x0,top,z0),m.silver,back?.73:1,1,1,i/slices,0,(i+1)/slices,1);
     }
   }
-  const lift=.304*pump;
+  const lift=pumpTravel*pump;
   cylinder(-.319,-.303,.135,.77,true);
   cylinder(-.342,-.315,.12,1.05,true);
   if(pump>.045){
@@ -133,11 +134,11 @@ export class Flacon {
     if(s.boxOpacity>0)carton(g,m,s,true);
     let pump={hit:[0,-.55],origin:[0,-.56],direction:.4};
     if(s.boxOpacity<1||s.flap>.1){
-      pipe(g,p,m,.304*s.pump);
+      pipe(g,p,m,pumpTravel*s.pump);
       glassShell(g,p,m,false,-.31,.75,s.yaw);
       pump=chrome(g,m,s.yaw,s.tilt,s.scale,s.dy,s.pump,s.press);
       const angle=s.yaw-.28*s.cap;
-      const pc=frame(angle,s.tilt-.05*s.cap,s.scale,s.dy-.77*s.cap*s.scale);
+      const pc=frame(angle,s.tilt-.05*s.cap,s.scale,s.dy-capTravel*s.cap*s.scale);
       glassShell(g,pc,m,true,-.751,-.309,angle);
     }
     if(s.boxOpacity>0)carton(g,m,s,false);

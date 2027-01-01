@@ -1,6 +1,7 @@
-import {Flacon, ease, step, rest} from "./flacon.js?v=25";
-import {duration,unpack,neutral} from "./sequence.js?v=25";
-import "./gallery.js?v=25";
+import {Flacon, ease, step, rest, capTravel} from "./flacon.js?v=40";
+import {Water} from "./water.js?v=40";
+import {duration,unpack,neutral,fitScale,shift} from "./sequence.js?v=40";
+import "./gallery.js?v=40";
 
 const $=s=>document.querySelector(s);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -144,20 +145,26 @@ class Vapour {
   }
 }
 const vapour=new Vapour(mist);
+const pool=new Water($("#waterline"));
+let detail=1;
 const bottle=new Flacon($("#model"),$("#reflection"));
 const getTime=()=>performance.now()/1000;
 let pose={...neutral},mode="idle",requested=false,ready=false,visible=true;
 let turning=null,spin=0,tiltSpeed=0,raf=0,last=0;
 let originPose,transition,shotTime=-1,pressTime=-10;
-let dimensions,unit=1,restStart=0;
+let dimensions,unit=1,restStart=0,waterStart=-10;
 
 function resize(){
   const m=stage.getBoundingClientRect().width;
   if(!m)return;
   unit=m;
+  // Limit the push-in on a tall screen to leave the controls clear.
+  const aspect=window.innerWidth/window.innerHeight;
+  detail=aspect<.87?clamp((.539/Math.min(.505,.9*aspect)-1)/.46,.12,.43):1;
   if(zooming){wake();return}
   bottle.g.resize(unit);
   const dpr=clamp(devicePixelRatio,1,1.8);
+  pool.resize(m,dpr);
   mist.width=Math.round(2.8*m*dpr);
   mist.height=Math.round(2.5*m*dpr);
   wake();
@@ -216,6 +223,8 @@ function displayShot(enabled){
   const wasShowing=hero.classList.contains("cinematic");
   if(wasShowing!==enabled)resizeAfterTransition();
   hero.classList.toggle("cinematic",enabled);
+  head.classList.toggle("projecting",enabled);
+  if(wasShowing&&!enabled){menu(false);waterStart=getTime()}
   filmTools.inert=!enabled;
   $("#details").inert=enabled;
   if(!enabled){
@@ -275,7 +284,7 @@ track.addEventListener("input",()=>{
   if(mode!=="intro"&&!loading)return;
   offset=Number(track.value);anchor=getTime();originPose=null;
   updateClock(offset);
-  pose=unpack(offset);
+  pose=unpack(offset,detail);
   wake();
 });
 
@@ -299,7 +308,7 @@ function play(fromStart=false){
 function advanceShot(time){
   const t=shotTimeAt(time);
   const old=pose;
-  pose=unpack(t);
+  pose=unpack(t,detail);
   if(originPose&&t<.96){
     const p=step(t,0,.96);
     const src={...originPose,yaw:shortest(originPose.yaw)};
@@ -333,10 +342,10 @@ function setPose(time,dt){
     const move=ease(t);
     const cap=mix(src.cap,open?1:0,open?step(t,0,.63):step(t,.36,1));
     const pump=mix(src.pump,open?1:0,open?step(t,.60,1):step(t,0,.38));
-    const scale=1/(1+.513*cap);
+    const scale=fitScale(cap);
     const correct=1-move;
-    pose={...src,cap,pump,scale:scale+(src.scale-1/(1+.513*src.cap))*correct,
-      dy:.385*cap*scale+(src.dy-.385*src.cap*src.scale)*correct,yaw:mix(src.yaw,yaw??src.yaw,move),
+    pose={...src,cap,pump,scale:scale+(src.scale-fitScale(src.cap))*correct,
+      dy:shift(cap,scale)+(src.dy-shift(src.cap,src.scale))*correct,yaw:mix(src.yaw,yaw??src.yaw,move),
       tilt:mix(src.tilt,transition.finishShot?neutral.tilt:clamp(src.tilt,-.16,.19),move),
       boxOpacity:src.boxOpacity*(1-step(t,0,.48)),boxY:src.boxY+1.48*step(t,0,.63),flap:mix(src.flap,1,step(t,0,.27))};
     contact(old,pose);
@@ -366,7 +375,9 @@ function loop(ms){
   const delta=last?clamp(time-last,0,.05):0;
   last=time;
   setPose(time,delta);
-  dimensions=bottle.render(pose,mode==="intro"?shotTimeAt(time):duration+clamp(time-restStart,0,.5));
+  const sceneTime=mode==="intro"?shotTimeAt(time):duration+Math.max(0,time-waterStart);
+  dimensions=bottle.render(pose,sceneTime);
+  pool.draw(sceneTime,dimensions,pose,reduced.matches);
   if(!stage.classList.contains("loaded"))stage.classList.add("loaded");
   const {width,pump,ground}=dimensions;
   const shadow=stage.querySelector(".shadow");
@@ -374,7 +385,7 @@ function loop(ms){
   shadow.style.transform="translateY("+((ground-.745)*666.667)+"%) scaleX("+width+")";
   shadow.style.opacity=String(1-.8*clamp((-pose.dy)*7));
   const pad=pose.boxOpacity>.2?.6:Math.max(width*.5+.04,.285);
-  main.style.inset=[(50+100*(pose.dy-(.779+.77*pose.cap)*pose.scale)),50-100*pad,50-100*(pose.dy+.78*pose.scale),50-100*pad].join("% ")+"%";
+  main.style.inset=[(50+100*(pose.dy-(.779+capTravel*pose.cap)*pose.scale)),50-100*pad,50-100*(pose.dy+.78*pose.scale),50-100*pad].join("% ")+"%";
   nozzle.style.left=50+100*pump.hit[0]+"%";
   nozzle.style.top=50+100*pump.hit[1]+"%";
   nozzle.style.width=(.244*pose.scale*100)+"%";
@@ -383,7 +394,7 @@ function loop(ms){
   stage.classList.toggle("spray-ready",!!(requested&&pose.pump>.91&&mode==="idle"&&!turning&&!vapour.running));
   if(vapour.running||time-pressTime<1.6)vapour.update(time);
   // No frame-rate limiter. Only render live motion or an active manipulation.
-  if(inMotion||shotTime>=0||vapour.running||time-pressTime<1.6||time-restStart<.5)wake();
+  if(inMotion||shotTime>=0||vapour.running||time-pressTime<1.6||time-restStart<.5||(!reduced.matches&&mode!=="intro"&&time-waterStart<4))wake();
 }
 
 function begin(ev){
@@ -405,7 +416,8 @@ function drag(ev){
     main.classList.add("grabbed");
     if(mode!=="idle"){
       const open=pose.cap>.48;
-      if(pose.boxOpacity>.02||Math.abs(pose.cap-(open?1:0))>.01||Math.abs(pose.pump-(open?1:0))>.01){
+      if(pose.boxOpacity>.02||Math.abs(pose.scale-fitScale(open?1:0))>.001
+        ||Math.abs(pose.cap-(open?1:0))>.01||Math.abs(pose.pump-(open?1:0))>.01){
         goal(open);
         transition.duration=.52;
       }else{

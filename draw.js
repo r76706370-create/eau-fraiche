@@ -53,7 +53,7 @@ export class SurfaceRenderer {
       varying vec3 point;
       void main(){
         point=position;
-        float y=mix(position.y,floorY+(floorY-position.y)*0.96,reflectPass);
+        float y=mix(position.y,floorY+(floorY-position.y)*0.83,reflectPass);
         gl_Position=vec4(position.x/0.96, -y/1.18, -position.z*.22, 1.);
         uv=st;
         colour=paint;
@@ -74,8 +74,13 @@ export class SurfaceRenderer {
         float k=floorY-point.y;
         float alpha=colour.y;
         if (reflectPass > .5){
-          if(k<0. || k>.33)discard;
-          alpha*=.24*(1.-smoothstep(.0,.30,k));
+          if(k<0. || k>.48)discard;
+          // Two families of waves refract the mirrored facets at different speeds.
+          float surface=k+point.x*point.x*.034;
+          float wave=sin(surface*115.-time*2.7+point.x*4.);
+          float fleck=sin(surface*294.+time*2.3-point.x*11.);
+          st+=vec2(.014*(wave+fleck),.031*wave+.013*fleck);
+          alpha*=.51*(1.-smoothstep(.0,.48,k))*(.81+.19*wave);
         }
         vec4 c=texture2D(tex,st);
         float ray=point.x + point.y*.37 + turn*.42;
@@ -85,6 +90,10 @@ export class SurfaceRenderer {
         spec += .105*exp(-strip*22.);
         vec3 col=c.rgb*colour.x;
         col += (1.0-col)*spec*colour.z;
+        if (reflectPass < .5 && k < .12) {
+          float caustic=sin(point.x*29.+k*71.-time*2.03)+.62*cos(point.x*47.-k*115.+time*1.72);
+          col+=vec3(.11,.18,.19)*smoothstep(.6,1.58,caustic)*(1.-smoothstep(.0,.12,k));
+        }
         gl_FragColor=vec4(col,c.a*alpha);
       }`);
     const p = this.program = gl.createProgram();
@@ -210,10 +219,11 @@ export class SurfaceRenderer {
       ctx.clearRect(0,0,w,h);
       this.mirror.style.top=(50+100*this.line)+'%';
       const sourceY=this.canvas.height*.5+s*this.line;
-      ctx.save();
-      ctx.scale(1,-1);
-      ctx.drawImage(this.canvas,.16*s,sourceY-.54*s,1.6*s,.54*s,0,-h,w,h);
-      ctx.restore();
+      for(let y=0;y<h;y+=2){
+        const wave=Math.sin(y/s*185-this.time*2.7)+.62*Math.sin(y/s*437+this.time*2.2);
+        ctx.globalAlpha=.72*(1-y/h);
+        ctx.drawImage(this.canvas,.16*s,sourceY-y*1.71+wave*3,1.6*s,5,wave*s*.009,y,w,2);
+      }
     }
   }
 }

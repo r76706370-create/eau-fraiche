@@ -8,14 +8,14 @@
   <meta name="theme-color" content="#d7f0fc">
   <link rel="icon" href="crystal.svg" type="image/svg+xml">
   <link rel="preload" href="CormorantGaramond_400Regular.woff" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="studio.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="tide.webp" as="image" fetchpriority="high">
   <link rel="preload" href="crystal.webp" as="image" fetchpriority="high">
   <link rel="preload" href="aqua.webp" as="image">
-  <link rel="stylesheet" href="style.css?v=25">
-  <script type="module" src="experience.js?v=25"></script>
+  <link rel="stylesheet" href="style.css?v=40">
+  <script type="module" src="experience.js?v=40"></script>
 </head>
 <body>
-  <header id="masthead">
+  <header id="masthead" class="projecting">
     <a class="wordmark" href="#flacon" aria-label="Versace, к флакону">VERSACE</a>
     <nav id="links" aria-label="Разделы сайта">
       <a href="#flacon" aria-current="location">Флакон</a>
@@ -33,12 +33,13 @@
   </header>
   <main>
     <section class="hero cinematic" id="flacon" aria-label="Флакон Versace Man Eau Fraîche">
-      <div class="studio" aria-hidden="true"><img src="studio.webp" alt="" fetchpriority="high"></div>
+      <div class="lagoon" aria-hidden="true"><img src="tide.webp" alt="" fetchpriority="high"></div>
       <div class="veil"></div>
       <div class="stage" id="stage">
         <div class="shadow"></div>
         <canvas id="reflection" aria-hidden="true"></canvas>
         <canvas id="model" aria-hidden="true"></canvas>
+        <canvas id="waterline" aria-hidden="true"></canvas>
         <canvas id="mist" aria-hidden="true"></canvas>
         <div id="target" role="button" tabindex="0" aria-label="Разобрать флакон" aria-describedby="instruction"></div>
         <button id="pump" aria-label="Нажать на дозатор и распылить аромат" title="Распылить аромат">
@@ -52,8 +53,8 @@
           <svg class="pause-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.25 5.75v12.5M15.75 5.75v12.5"/></svg>
           <svg class="play-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></svg>
         </button>
-        <input type="range" min="0" max="25" step=".1" value="0" id="timeline" aria-label="Позиция показа в секундах">
-        <span class="timecode" aria-hidden="true"><span id="elapsed">0:00</span><span class="slash">/</span>0:25</span>
+        <input type="range" min="0" max="40" step=".1" value="0" id="timeline" aria-label="Позиция показа в секундах">
+        <span class="timecode" aria-hidden="true"><span id="elapsed">0:00</span><span class="slash">/</span>0:40</span>
         <button type="button" id="skip">Пропустить</button>
       </div>
       <div class="intro" id="details">
