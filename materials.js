@@ -90,10 +90,56 @@ export async function materials(){
     ctx.fillStyle=ramp(ctx,[[0,"#042a5266"],[1,"#327fab18"]],w,0);
     ctx.fillRect(0,0,w,h);
   });
-  m.lid=map(512,256,(g,w,h)=>g.drawImage(m.carton,40,500,630,245,0,0,w,h));
-  m.lining=map(256,64,(ctx,w,h)=>{
-    ctx.fillStyle=ramp(ctx,[[0,"#a7c8db"],[1,"#f5f8ff"]],0,h);ctx.fillRect(0,0,w,h);
+  // Two faces of die-cut folding boxboard. The print and uncoated stock
+  // have different grain. The maps are made once, before the first frame.
+  let grainSeed=6230987;
+  const rand=()=>((grainSeed=Math.imul(grainSeed,1664525)+1013904223>>>0)/4294967296);
+  function stock(ctx,w,h,raw=false){
+    const im=ctx.getImageData(0,0,w,h),data=im.data;
+    let streak=0;
+    for(let i=0;i<data.length;i+=4){
+      streak=streak*.67+(rand()-.5)*8;
+      const n=(rand()+rand()-1)*(raw?22:9)+streak;
+      for(let j=0;j<3;j++)data[i+j]+=n;
+    }
+    ctx.putImageData(im,0,0);
+    ctx.lineWidth=.85;
+    for(let i=0;i<w*h/156;i++){
+      const x=rand()*w,y=rand()*h;
+      ctx.strokeStyle=i%3?"#fffaeb50":"#69584236";
+      ctx.beginPath();ctx.moveTo(x,y);
+      ctx.lineTo(x+2+rand()*9,y+(rand()-.5)*5);
+      ctx.stroke();
+    }
+  }
+  function score(g,w,h,edges){
+    g.fillStyle=ramp(g,edges,0,h);
+    g.fillRect(0,0,w,h);
+  }
+  m.lid=map(1024,384,(g,w,h)=>{
+    g.drawImage(m.carton,24,490,980,348,0,0,w,h);
+    g.fillStyle="#113d691a";g.fillRect(0,0,w,h);
+    stock(g,w,h);
+    score(g,w,h,[[0,"#00213a9c"],[.013,"#bae1fc44"],[.044,"#fff0"],[.965,"#fff0"],[.989,"#05243f55"],[1,"#e8ffffba"]]);
   });
+  m.lip=map(1024,128,(g,w,h)=>{
+    g.drawImage(m.lid,0,110,1024,128,0,0,w,h);
+    score(g,w,h,[[0,"#a6d9fcaa"],[.03,"#fff2"],[.74,"#10325022"],[.966,"#04243b69"],[1,"#d4ebf9b9"]]);
+  });
+  m.lining=map(1024,384,(g,w,h)=>{
+    g.fillStyle=ramp(g,[[0,"#d4cfc5"],[.36,"#f2eee7"],[.72,"#f6f2e9"],[1,"#d8d1c1"]],w,h);
+    g.fillRect(0,0,w,h);stock(g,w,h,true);
+    score(g,w,h,[[0,"#4d3e2caf"],[.011,"#fffcdd91"],[.02,"#7e756559"],[.055,"#96846b16"],[.65,"#fff0"],[.9,"#91857030"],[.99,"#3d3528ad"],[1,"#ebe7e0"]]);
+  });
+  m.interior=map(512,512,(g,w,h)=>{
+    g.fillStyle=ramp(g,[[0,"#c6c1b6"],[.065,"#958f84"],[.22,"#68655e"],[.8,"#474642"],[1,"#34302e"]],0,h);
+    g.fillRect(0,0,w,h);stock(g,w,h,true);
+  });
+  m.core=map(128,8,(g,w,h)=>{
+    g.fillStyle=ramp(g,[[0,"#9f988a"],[.26,"#eae6d9"],[.79,"#ebe7db"],[1,"#93897e"]],0,h);
+    g.fillRect(0,0,w,h);stock(g,w,h,true);
+  });
+
   m.top=map(1024,256,(g,w,h)=>{
     g.translate(w,0);g.rotate(Math.PI/2);
     g.drawImage(box,1081,24,156,980,0,0,h,w);

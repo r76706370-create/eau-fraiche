@@ -1,5 +1,5 @@
-import { SurfaceRenderer } from './draw.js?v=40';
-import { materials } from './materials.js';
+import { SurfaceRenderer } from './draw.js?v=41';
+import { materials } from './materials.js?v=41';
 const {sin,cos,abs,PI}=Math;
 const half=PI/2;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -97,25 +97,75 @@ function chrome(g,m,angle,tilt,scale,dy,pump,press) {
   return {hit:p(0,top+.061,0),origin:q(0,center,.081),direction:sin(phi)};
 }
 function carton(g,m,s,back){
-  const sc=s.boxScale, yaw=s.boxAngle, pitch=s.tilt;
-  const p=frame(yaw,pitch,sc,s.boxY);
+  const sc=s.boxScale, yaw=s.boxAngle;
+  const p=frame(yaw,s.tilt,sc,s.boxY);
   const w=.555,y1=-.814,y2=.814,d=.202;
   const a=p(-w,y1,d),b=p(w,y1,d),c=p(w,y2,d),e=p(-w,y2,d);
   const A=p(-w,y1,-d),B=p(w,y1,-d),C=p(w,y2,-d),E=p(-w,y2,-d);
   const k=s.boxOpacity;
+  const paper=.006;
+  const fold=s.flap;
+  // A cut edge has a visible paper core. Draw either winding, including
+  // the moment a panel is viewed from its reverse face.
+  const edge=(u,v,r,l,tint=1)=>{
+    g.quad(u,v,r,l,m.core,tint,k,.04);
+    g.quad(v,u,l,r,m.core,tint,k,.04);
+  };
+  function top(){
+    const theta=2.06*step(fold,0,.81);
+    const depth=2*d;
+    const z=-d+depth*cos(theta),y=y1-depth*sin(theta);
+    function sheet(y0,z0,angle,start,end,wa,wb,mat,srcY,endY,light,trim){
+      const point=(x,r,thick=0)=>p(x,y0-r*sin(angle)+thick*cos(angle),z0+r*cos(angle)+thick*sin(angle));
+      const l=point(-wa,start),r=point(wa,start),q=point(wb,end),v=point(-wb,end);
+      const li=point(-wa,start,paper),ri=point(wa,start,paper);
+      const vi=point(-wb,end,paper),qi=point(wb,end,paper);
+      g.quad(l,r,q,v,mat,light,k,.18,0,srcY,1,endY);
+      g.quad(ri,li,vi,qi,m.lining,.96,k,.08,0,srcY,1,endY);
+      edge(l,v,vi,li,.91);edge(r,q,qi,ri);
+      if(trim)edge(v,q,qi,vi);
+    }
+    sheet(y1,-d,theta,0,depth,w,w,m.lid,0,1,.97,true);
+    // The tongue is tucked down when shut. Its printed face turns into view
+    // above the pale underside as the second score flexes.
+    const tuck=-half+.91*step(fold,.23,.78);
+    const tabWidth=w-.014;
+    sheet(y,z,tuck,0,.071,tabWidth,tabWidth-.005,m.lip,0,.68,.94,false);
+    sheet(y,z,tuck,.071,.091,tabWidth-.005,tabWidth-.017,m.lip,.68,.88,.92,false);
+    sheet(y,z,tuck,.091,.103,tabWidth-.017,tabWidth-.043,m.lip,.88,1,.92,true);
+  }
+  function wing(side){
+    const alpha=step(fold,side>0?.30:.40,side>0?.80:.90);
+    const angle=(side>0?1.98:2.17)*alpha;
+    const length=.227;
+    const point=(r,z,t=0)=>p(side*(w-r*cos(angle)-t*sin(angle)),
+      y1+.008-r*sin(angle)+t*cos(angle),z);
+    const v=(z,r,t)=>point(r,z*(d-.009-.043*r/length),t);
+    const ul=v(1,0,0),ur=v(-1,0,0),lr=v(-1,length,0),ll=v(1,length,0);
+    const uli=v(1,0,paper),uri=v(-1,0,paper),lri=v(-1,length,paper),lli=v(1,length,paper);
+    const blue=side>0?[ur,ul,ll,lr]:[ul,ur,lr,ll];
+    const inside=side>0?[uli,uri,lri,lli]:[uri,uli,lli,lri];
+    g.quad(...blue,m.lid,.87+.11*alpha,k,.13,.1,0,.49,.59);
+    g.quad(...inside,m.lining,.87,k,.08);
+    edge(ul,ll,lli,uli);edge(ur,lr,lri,uri);edge(ll,lr,lri,lli);
+  }
   if(back){
-    const r=s.flap*2.72;
-    const z=-d+cos(r)*2*d,y=y1-sin(r)*2*d;
-    const L=p(-w,y,z),R=p(w,y,z);
-    g.quad(A,B,b,a,m.lining,.33,k);
-    g.quad(A,B,R,L,m.lid,1.03,k);
-    g.quad(B,A,L,R,m.lining,.98,k);
-    g.quad(A,B,C,E,m.lining,.75,k);
+    g.quad(A,B,C,E,m.interior,.92,k,.04);
+    g.quad(B,b,c,C,m.interior,.79,k,.04);
+    g.quad(a,A,E,e,m.interior,.86,k,.04);
+    wing(-1);
+    if(fold<.26)wing(1);
+    top();
   }else{
-    g.quad(b,B,C,c,m.spine,.77,k);
-    g.quad(A,a,e,E,m.spine,.85,k);
-    g.quad(e,c,C,E,m.spine,.6,k);
-    g.quad(a,b,c,e,m.carton,.93+.07*cos(yaw),k,.55);
+    g.quad(b,B,C,c,m.spine,.77,k,.24);
+    g.quad(A,a,e,E,m.spine,.85,k,.24);
+    g.quad(e,c,C,E,m.spine,.6,k,.14);
+    g.quad(a,b,c,e,m.carton,.93+.07*cos(yaw),k,.48);
+    if(fold>.035){
+      edge(a,b,p(w,y1,d-paper),p(-w,y1,d-paper));
+      edge(b,B,p(w-paper,y1,-d),p(w-paper,y1,d));
+    }
+    if(fold>=.26)wing(1);
   }
 }
 export class Flacon {

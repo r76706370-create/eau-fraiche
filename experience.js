@@ -1,7 +1,7 @@
-import {Flacon, ease, step, rest, capTravel} from "./flacon.js?v=40";
-import {Water} from "./water.js?v=40";
-import {duration,unpack,neutral,fitScale,shift} from "./sequence.js?v=40";
-import "./gallery.js?v=40";
+import {Flacon, ease, step, rest, capTravel} from "./flacon.js?v=41";
+import {Water} from "./water.js?v=41";
+import {duration,unpack,neutral,fitScale,shift} from "./sequence.js?v=41";
+import "./gallery.js?v=41";
 
 const $=s=>document.querySelector(s);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -146,6 +146,7 @@ class Vapour {
 }
 const vapour=new Vapour(mist);
 const pool=new Water($("#waterline"));
+const waterFilm=$("#water-film");
 let detail=1;
 const bottle=new Flacon($("#model"),$("#reflection"));
 const getTime=()=>performance.now()/1000;
@@ -169,8 +170,12 @@ function resize(){
   mist.height=Math.round(2.5*m*dpr);
   wake();
 }
-function wake(){
+let idleWater=false, lastRipple=-1;
+function queueFrame(){
   if(!raf&&visible&&ready&&!document.hidden)raf=requestAnimationFrame(loop);
+}
+function wake(){
+  idleWater=false;queueFrame();
 }
 function ui(open){
   requested=open;
@@ -208,12 +213,20 @@ function spray(){
   }else shotTime=now;
   wake();
 }
-const hero=$("#flacon"), filmTools=$("#cinema"), clock=$("#elapsed"), track=$("#timeline");
+const hero=$("#flacon"), filmTools=$("#cinema");
 const pauseButton=$("#pause"), skipButton=$("#skip");
-let paused=false, seeking=false, offset=0, anchor=0, lastMark=-1;
+let paused=false, offset=0, anchor=0;
 let frozen=false, loading=true, skipRequested=false;
-const shotTimeAt = now => clamp(offset + (paused||frozen||seeking ? 0 : now-anchor),0,duration);
+const shotTimeAt = now => clamp(offset + (paused||frozen ? 0 : now-anchor),0,duration);
 
+function waterPlayback(){
+  if(!visible||document.hidden||reduced.matches||(mode==="intro"&&paused)||$("#viewer").open){
+    waterFilm.pause();
+  }else{
+    waterFilm.muted=true;
+    waterFilm.play().catch(()=>{});
+  }
+}
 function resizeAfterTransition(){
   clearTimeout(zoomEnd);
   zooming=!reduced.matches;
@@ -228,18 +241,9 @@ function displayShot(enabled){
   filmTools.inert=!enabled;
   $("#details").inert=enabled;
   if(!enabled){
-    paused=false;seeking=false;
+    paused=false;waterPlayback();
     if(filmTools.contains(document.activeElement))main.focus({preventScroll:true});
   }
-}
-function updateClock(t){
-  const tick=Math.floor(t*10);
-  if(lastMark!==tick){
-    lastMark=tick;
-    if(!seeking)track.value=tick/10;
-    clock.textContent="0:"+String(Math.floor(t)).padStart(2,"0");
-  }
-  track.style.setProperty("--portion",(t/duration*100)+"%");
 }
 function playbackIcon(){
   pauseButton.classList.toggle("paused",paused);
@@ -249,13 +253,13 @@ function playbackIcon(){
 function setPaused(value){
   const time=getTime();
   if(!loading)offset=shotTimeAt(time);
-  anchor=time;paused=value;playbackIcon();wake();
+  anchor=time;paused=value;playbackIcon();waterPlayback();wake();
 }
 function stopAtEnd(){
   mode="idle";
   pose={...neutral};spin=tiltSpeed=0;
   restStart=getTime();
-  updateClock(duration);displayShot(false);
+  displayShot(false);
   status.textContent="Флакон собран. Его можно вращать и разбирать.";
 }
 function skip(){
@@ -269,25 +273,6 @@ function skip(){
 }
 skipButton.onclick=skip;
 pauseButton.onclick=()=>{if(mode==="intro"||loading)setPaused(!paused)};
-track.addEventListener("pointerdown",()=>{
-  if(mode!=="intro")return;
-  offset=shotTimeAt(getTime());seeking=true;
-});
-function releaseSeek(){
-  if(!seeking)return;
-  seeking=false;anchor=getTime();wake();
-}
-window.addEventListener("pointerup",releaseSeek);
-window.addEventListener("pointercancel",releaseSeek);
-track.addEventListener("change",releaseSeek);
-track.addEventListener("input",()=>{
-  if(mode!=="intro"&&!loading)return;
-  offset=Number(track.value);anchor=getTime();originPose=null;
-  updateClock(offset);
-  pose=unpack(offset,detail);
-  wake();
-});
-
 function play(fromStart=false){
   if(!ready)return;
   if(focusMode())focus(false);
@@ -295,12 +280,12 @@ function play(fromStart=false){
   if(!fromStart){paused=false;offset=0}
   mode="intro";anchor=getTime();
   frozen=document.hidden;
-  seeking=false;spin=0;tiltSpeed=0;turning=null;
+  spin=0;tiltSpeed=0;turning=null;
   shotTime=-1;vapour.running=false;
   vapour.update(anchor);
   ui(false);
-  displayShot(true);
-  playbackIcon();updateClock(offset);
+  displayShot(true);waterPlayback();
+  playbackIcon();
   if(!fromStart)pauseButton.focus({preventScroll:true});
   status.textContent="Распаковка";
   wake();
@@ -318,9 +303,8 @@ function advanceShot(time){
     pose.boxY=top+1.67*(1-p);
     pose.flap=1-step(p,.45,1);
   }else originPose=null;
-  updateClock(t);
-  if(!seeking&&!paused)contact(old,pose);
-  if(t>=duration&&!seeking)stopAtEnd();
+  if(!paused)contact(old,pose);
+  if(t>=duration)stopAtEnd();
 }
 function suspend(value){
   if(frozen===value)return;
@@ -372,6 +356,16 @@ function loop(ms){
   raf=0;
   if(!ready||!visible||document.hidden)return;
   const time=ms/1000;
+  // Once the model settles the decoder and a light foreground pass can keep
+  // flowing while the 3D geometry and controls remain untouched.
+  if(idleWater&&dimensions){
+    if(reduced.matches||$("#viewer").open)return;
+    if(time-lastRipple>=.016){
+      pool.draw(duration+Math.max(0,time-waterStart),dimensions,pose,false);
+      lastRipple=time;
+    }
+    queueFrame();return;
+  }
   const delta=last?clamp(time-last,0,.05):0;
   last=time;
   setPose(time,delta);
@@ -381,7 +375,7 @@ function loop(ms){
   if(!stage.classList.contains("loaded"))stage.classList.add("loaded");
   const {width,pump,ground}=dimensions;
   const shadow=stage.querySelector(".shadow");
-  const inMotion=mode==="move"||(mode==="intro"&&!paused&&!seeking)||turning||spin||tiltSpeed;
+  const inMotion=mode==="move"||(mode==="intro"&&!paused)||turning||spin||tiltSpeed;
   shadow.style.transform="translateY("+((ground-.745)*666.667)+"%) scaleX("+width+")";
   shadow.style.opacity=String(1-.8*clamp((-pose.dy)*7));
   const pad=pose.boxOpacity>.2?.6:Math.max(width*.5+.04,.285);
@@ -394,7 +388,8 @@ function loop(ms){
   stage.classList.toggle("spray-ready",!!(requested&&pose.pump>.91&&mode==="idle"&&!turning&&!vapour.running));
   if(vapour.running||time-pressTime<1.6)vapour.update(time);
   // No frame-rate limiter. Only render live motion or an active manipulation.
-  if(inMotion||shotTime>=0||vapour.running||time-pressTime<1.6||time-restStart<.5||(!reduced.matches&&mode!=="intro"&&time-waterStart<4))wake();
+  if(inMotion||shotTime>=0||vapour.running||time-pressTime<1.6||time-restStart<.5)wake();
+  else if(mode==="idle"&&!reduced.matches){idleWater=true;queueFrame()}
 }
 
 function begin(ev){
@@ -508,15 +503,18 @@ window.addEventListener("keydown",ev=>{
   }
 });
 const live=new IntersectionObserver(([entry])=>{
-  visible=entry.isIntersecting;
+  visible=entry.isIntersecting;waterPlayback();
   if(visible)wake();
 });
 live.observe(stage);
 document.addEventListener("visibilitychange",()=>{
-  suspend(document.hidden);
+  suspend(document.hidden);waterPlayback();
   if(document.hidden){closure.pause();spritz.pause()}
   else wake();
 });
+$("#viewer").addEventListener("toggle",()=>{waterPlayback();wake()});
+$("#viewer").addEventListener("close",()=>{waterPlayback();wake()});
+reduced.addEventListener?.("change",()=>{waterPlayback();wake()});
 new ResizeObserver(resize).observe(stage);
 window.addEventListener("resize",()=>{resize();updateNav()});
 await bottle.prepare();

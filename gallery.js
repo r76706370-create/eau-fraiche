@@ -1,5 +1,5 @@
 // The same stills are used for the grid, enlarged image and thumbnail strip.
-const stills=[...document.querySelectorAll(".still")];
+const stills=[...document.querySelectorAll("#cover-photo, .still")];
 const viewer=document.querySelector("#viewer");
 const display=document.querySelector("#large-photo");
 const thumbs=document.querySelector("#thumbs");

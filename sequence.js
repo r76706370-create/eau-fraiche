@@ -1,4 +1,4 @@
-import {rest, step, capTravel} from "./flacon.js?v=40";
+import {rest, step, capTravel} from "./flacon.js?v=41";
 
 export const duration = 40;
 export const neutral = {
@@ -10,15 +10,15 @@ export const neutral = {
 export const fitScale=cap=>1/(1+capTravel*cap/1.5);
 export const shift=(cap,scale)=>capTravel*.5*cap*scale;
 
-// The tracks use absolute seconds so seeking in either direction and pausing
+// The tracks use absolute seconds so pausing and restarting
 // preserve the relationship between the packaging, framing and moving parts.
 export function unpack(t,detail=1){
   if(t>=duration)return {...neutral};
   const turn=step(t,.75,5.55);
   const retreat=step(t,2.1,5.75);
   const lid=step(t,4.05,7.36);
-  const rise=step(t,6.04,12.36);
-  const emerge=step(t,5.84,9.43);
+  const rise=step(t,6.44,12.36);
+  const emerge=step(t,6.25,9.43);
   const settle=step(t,9.43,13.07);
   const closeup=detail*(step(t,12.42,16)-step(t,16.18,20.05));
   const cap=step(t,18.55,23.32)-step(t,33.73,39.35);

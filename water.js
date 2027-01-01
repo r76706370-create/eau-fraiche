@@ -3,7 +3,7 @@
 const {sin,cos,PI}=Math;
 const random=i=>{const n=sin(i*54.349+14.52)*2913.831;return n-Math.floor(n)};
 const clamp=v=>Math.min(1,Math.max(0,v));
-const gravity=.67, span=2.5, height=1.69;
+const gravity=.79, span=2.5, height=1.69;
 
 function bead(){
   const image=document.createElement("canvas");
@@ -37,16 +37,16 @@ export class Water {
     const cues=[[-1.6,.9],[.38,.59],[3.6,.8],[6.36,.74],[9.36,.74],[11.97,1],
       [18.97,.83],[22.11,.57],[25.69,.75],[29.24,.63],[32.6,.56],[35.62,.76],[38.71,.89]];
     for(const [index,[time,power]] of cues.entries()){
-      for(let j=0;j<38;j++){
+      for(let j=0;j<24;j++){
         const i=128*index+7*j;
         const sign=j%2?1:-1;
         const r=random(i),phi=random(i+1)*1.75-.86;
-        const velocity=power*(.67+.55*random(i+2));
+        const velocity=power*(.50+.47*random(i+2));
         const up=velocity*(sign<0?.85:1);
         this.drops.push({birth:time+r*1.12,x:sign*(.295+.27*random(i+3)),
           depth:.12+.21*sin(phi),up,flight:2*up/gravity,
           vx:sign*(.02+.17*random(i+4))*cos(phi),vz:.08*sin(phi),
-          size:.004+.023*Math.pow(random(i+5),3.7),seed:random(i+6)*19});
+          size:.004+.019*Math.pow(random(i+5),3.7),seed:random(i+6)*19});
       }
     }
   }
@@ -82,20 +82,28 @@ export class Water {
         for(let x=-1;x<=1.001;x+=.02){
           const q=x*outer;
           const depth=Math.sqrt(Math.max(0,1-x*x));
-          const noise=.0032*sin(q*30+t*1.7)+.0018*cos(q*62-t*1.44)+.001*sin(q*111+t*2.85);
-          const y=ground-.012+noise+depth*(.011+.099*p)-.019*x*x;
+          const bend=sin(q*10.4-1.9635*t)+.64*cos(q*17+2.945*t);
+          const noise=.0038*sin(q*24-t*2.5+bend)+.0023*cos(q*57-t*2.13)+.001*sin(q*87+t*3.1);
+          const wave=(.011+.017*x*x)*bend*(1-p);
+          const y=ground-.018+noise+depth*(.014+.104*p)-.036*x*x+wave;
           if(x===-1)g.moveTo(q,y);
           else g.lineTo(q,y);
         }
-        g.globalAlpha=contact*fade*.59;
-        g.lineWidth=i===0?.009:.005;
+        if(i===0){
+          g.globalAlpha=contact*.27;
+          g.lineWidth=.039;
+          g.strokeStyle="#9de9ff";g.stroke();
+          g.globalAlpha=contact*.53;
+          g.lineWidth=.016;
+          g.strokeStyle="#b9f1ff";g.stroke();
+        }
+        g.globalAlpha=contact*fade*.6;
+        g.lineWidth=i===0?.008:.0045;
         g.strokeStyle="#086690";
         g.stroke();
-        g.translate(0,-.004);
         g.lineWidth=i===0?.005:.0039;
         g.strokeStyle=this.glow;g.globalAlpha=contact*fade;
         g.stroke();
-        g.translate(0,.004);
       }
     }
     const sizeFactor=1-clamp((pose.scale-1)*4);

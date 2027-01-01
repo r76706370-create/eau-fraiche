@@ -8,11 +8,11 @@
   <meta name="theme-color" content="#d7f0fc">
   <link rel="icon" href="crystal.svg" type="image/svg+xml">
   <link rel="preload" href="CormorantGaramond_400Regular.woff" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="tide.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="current.webp" as="image" fetchpriority="high">
   <link rel="preload" href="crystal.webp" as="image" fetchpriority="high">
   <link rel="preload" href="aqua.webp" as="image">
-  <link rel="stylesheet" href="style.css?v=40">
-  <script type="module" src="experience.js?v=40"></script>
+  <link rel="stylesheet" href="style.css?v=41">
+  <script type="module" src="experience.js?v=41"></script>
 </head>
 <body>
   <header id="masthead" class="projecting">
@@ -33,7 +33,12 @@
   </header>
   <main>
     <section class="hero cinematic" id="flacon" aria-label="Флакон Versace Man Eau Fraîche">
-      <div class="lagoon" aria-hidden="true"><img src="tide.webp" alt="" fetchpriority="high"></div>
+      <div class="lagoon" aria-hidden="true">
+        <video id="water-film" poster="current.webp" muted playsinline loop preload="auto" tabindex="-1">
+          <source src="current.mp4" type="video/mp4">
+          <source src="current.webm" type="video/webm">
+        </video>
+      </div>
       <div class="veil"></div>
       <div class="stage" id="stage">
         <div class="shadow"></div>
@@ -53,8 +58,6 @@
           <svg class="pause-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.25 5.75v12.5M15.75 5.75v12.5"/></svg>
           <svg class="play-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></svg>
         </button>
-        <input type="range" min="0" max="40" step=".1" value="0" id="timeline" aria-label="Позиция показа в секундах">
-        <span class="timecode" aria-hidden="true"><span id="elapsed">0:00</span><span class="slash">/</span>0:40</span>
         <button type="button" id="skip">Пропустить</button>
       </div>
       <div class="intro" id="details">
@@ -62,7 +65,10 @@
           <p class="kicker">Versace Man</p>
           <h1 lang="fr">Eau <span>Fraîche</span></h1>
           <p class="volume">Туалетная вода <span></span> 100 мл</p>
-          <p class="scent">Свежесть белого лимона и карамболы сменяется терпкой зеленью кедра и тёплой амброй.</p>
+          <button type="button" id="cover-photo" class="cover-photo" aria-haspopup="dialog">
+            <img src="mare.webp" alt="Eau Fraîche, лимон и карамбола у бирюзового моря" width="1881" height="836" decoding="async">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.4 15.4 5.1 5.1M7.5 10.5h6M10.5 7.5v6"/></svg>
+          </button>
         </div>
         <div class="actions">
           <button type="button" class="primary" id="explode" aria-pressed="false">
