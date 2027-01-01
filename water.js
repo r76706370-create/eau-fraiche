@@ -3,7 +3,8 @@
 const {sin,cos,PI}=Math;
 const random=i=>{const n=sin(i*54.349+14.52)*2913.831;return n-Math.floor(n)};
 const clamp=v=>Math.min(1,Math.max(0,v));
-const gravity=.79, span=2.5, height=1.69;
+const clockAt=(t,i)=>(t*(.68+random(i)*.78)+random(29*i))%1;
+const gravity=.79, span=2.5, height=1.06;
 
 function bead(){
   const image=document.createElement("canvas");
@@ -28,7 +29,11 @@ function bead(){
 }
 
 export class Water {
-  constructor(canvas){
+  constructor(canvas,film=null){
+    this.film=film;
+    this.poster=new Image();
+    this.poster.src="current.webp";
+    this.crest=Array.from({length:169},()=>({x:0,y:0,wave:0}));
     this.canvas=canvas;
     this.ctx=canvas.getContext("2d");
     this.bead=bead();
@@ -62,50 +67,117 @@ export class Water {
         [.41,"#d0edfaa6"],[.5,"#fcffffe0"],[.72,"#d3faff"],[.86,"#d3faff84"],[1,"#d3faff00"]])
       glow.addColorStop(x,colour);
     this.glow=glow;
+    const gradient=(x,y,x2,y2,stops)=>{
+      const r=this.ctx.createLinearGradient(x,y,x2,y2);
+      for(const [k,v] of stops)r.addColorStop(k,v);
+      return r;
+    };
+    this.falloff=gradient(0,.73,0,.92,[[0,"#fff"],[.38,"#ffffffec"],[1,"#fff0"]]);
+    this.depth=gradient(0,.50,0,.86,[[0,"#0a6e9a"],[.38,"#45bde2"],[.7,"#47aacc"],[1,"#d4f7ff44"]]);
+    this.sides=gradient(-1,0,1,0,[[0,"#fff0"],[.156,"#fff"],[.84,"#fff"],[1,"#fff0"]]);
   }
-  draw(t,{ground,width},pose,still){
+  // Composite a nearer sheet of water over the glass. It shares the
+  // decoder with the distant surface but uses a lower viewing angle.
+  // The travelling crest and the fine highlights are calculated here.
+  front(g,t,radius,strength){
+    const skin=.655+.016*cos(t*1.35);
+    const bank=radius+.013;
+    const crest=this.crest;
+    const roll=.411*sin(t*.92-.4);
+    const left=bank-.072+.058*sin(t*.94);
+    const right=bank-.076+.083*cos(t*1.34+.7);
+    const ampL=.058+.081*(.5+.5*sin(t*1.93));
+    const ampR=.065+.104*(.5+.5*sin(1.65*t+.3));
+    const bell=x=>1/((1+x*x)*(1+x*x));
+    const reach=radius+.29;
+    for(let i=0;i<crest.length;i++){
+      const norm=i/(crest.length-1)*2-1;
+      const x=norm*reach;
+      const u=x*8-1.42*t+.38*sin(14*x+t);
+      const fine=.0045*sin(3.2*u+.6*sin(34*x+1.6*t))+.0029*sin(x*63+t*2.9)+.0018*sin(x*110-t*5);
+      const wobble=.029*sin(18*x+1.81*t)+.014*cos(9*x+2.01*t);
+      const surge=ampL*bell((x+left+wobble)*8)+ampR*bell((x-right+wobble)*8.8)+.06*bell((x-roll)*6);
+      const height=skin-.019*sin(u)-.012*cos(15*x+1.3*t)-surge+fine+.031*norm*norm;
+      const y=.753+(height-.753)*strength;
+      const p=crest[i];
+      p.x=x;p.y=y;p.wave=sin(u*1.73+.3*sin(33*x+t))*strength;
+    }
+    function contour(offset,disturb,reverse=false){
+      for(let j=0;j<crest.length;j++){
+        const i=reverse?crest.length-j-1:j;
+        const {x,y,wave}=crest[i];
+        const py=y+offset+disturb*wave;
+        if(!j&&!reverse)g.moveTo(x,py);
+        else g.lineTo(x,py);
+      }
+    }
+    g.save();
+    g.beginPath();contour(0,0);g.lineTo(reach,.97);g.lineTo(-reach,.97);g.closePath();g.clip();
+    g.globalAlpha=.56;
+    g.fillStyle=this.depth;g.fillRect(-reach,.4,reach*2,.58);
+    const src=this.film?.readyState>=2?this.film:this.poster;
+    const w=src?.videoWidth||src?.naturalWidth, h=src?.videoHeight||src?.naturalHeight;
+    if(w&&h){
+      // A low-angle cut across the water. Decode only once per frame,
+      // including while the foreground passes across the base.
+      g.globalAlpha=.62;
+      g.drawImage(src,0,h*.49,w,h*.51,-1.72,.44,3.44,.57);
+    }
+    // A refractive ridge with a thin strip of reflected sky.
+    const ribbon=(near,far,jitter,tint,alpha)=>{
+      g.globalAlpha=alpha;g.fillStyle=tint;
+      g.beginPath();contour(near,jitter*.24);contour(far,jitter,true);g.closePath();g.fill();
+    };
+    ribbon(0,.045,.02,"#68cbe4",.34);
+    ribbon(.006,.026,.014,"#006894",.45);
+    ribbon(.022,.031,.017,"#eaffff",.35);
+    ribbon(.003,.011,.005,"#002e55",.33);
+    ribbon(.001,.006,.003,this.glow,.99);
+    ribbon(.013,.017,.007,this.glow,.56);
+
+    for(let i=2;i<crest.length-2;i++){
+      const a=crest[i],b=crest[i+1];
+      if(a.wave>.38 && b.y<a.y+.002){
+        g.globalAlpha=clamp(a.wave);
+        g.fillStyle="#fff";g.fillRect(a.x,a.y+.008,b.x-a.x+.001,.004*a.wave+.001);
+      }
+    }
+    g.restore();
+    for(let i=0;i<24;i++){
+      const q=clockAt(t,i);
+      const amp=i%2?ampL:ampR;
+      const x0=i%2?-left:right;
+      const x=x0+(random(71*i)-.5)*.177+.031*sin(t*3+i*8)*q;
+      const p=crest[Math.round((x/reach+1)*.5*(crest.length-1))];
+      if(!p)continue;
+      const lift=(.019+.097*random(27*i))*4*q*(1-q);
+      const size=.004+.012*random(i*43)**2;
+      const y=p.y+.021-lift*amp*8;
+      g.globalAlpha=strength*clamp(q*7)*clamp((1-q)*6);
+      g.drawImage(this.bead,x-size*.5,y-size*.64,size,size*1.28);
+    }
+    // Fade into the distant plane, leaving an uninterrupted waterline
+    // when the bottle turns edge-on or the user changes magnification.
+    g.globalCompositeOperation="destination-in";
+    g.globalAlpha=.93;
+    g.fillStyle=this.falloff;g.fillRect(-1.26,-.1,2.52,1.14);
+    g.save();g.scale(reach,1);
+    g.fillStyle=this.sides;g.fillRect(-3,-.1,6,1.14);
+    g.restore();
+    g.globalCompositeOperation="source-over";
+    g.globalAlpha=1;
+  }
+
+  draw(t,{ground,width},pose,still,clock=t){
     const g=this.ctx, c=this.canvas;
     g.resetTransform();
     g.clearRect(0,0,c.width,c.height);
-    if(still||!this.u)return;
-    g.translate(c.width*.5,this.u*.72);
+    if(!this.u)return;
+    g.translate(c.width*.5,this.u*.05);
     g.scale(this.u,this.u);
-    const contact=clamp(1-Math.abs(ground-.757)*9);
     const radius=.49*width;
-    // A refracting lip just in front of the glass, then expanding wavelets.
-    if(contact>.01){
-      for(let i=0;i<4;i++){
-        const p=i===0?0:((t*.265+(i-1)/3)%1);
-        const outer=radius+.055+p*.696;
-        const fade=i===0?.81:.51*sin(PI*p);
-        g.beginPath();
-        for(let x=-1;x<=1.001;x+=.02){
-          const q=x*outer;
-          const depth=Math.sqrt(Math.max(0,1-x*x));
-          const bend=sin(q*10.4-1.9635*t)+.64*cos(q*17+2.945*t);
-          const noise=.0038*sin(q*24-t*2.5+bend)+.0023*cos(q*57-t*2.13)+.001*sin(q*87+t*3.1);
-          const wave=(.011+.017*x*x)*bend*(1-p);
-          const y=ground-.018+noise+depth*(.014+.104*p)-.036*x*x+wave;
-          if(x===-1)g.moveTo(q,y);
-          else g.lineTo(q,y);
-        }
-        if(i===0){
-          g.globalAlpha=contact*.27;
-          g.lineWidth=.039;
-          g.strokeStyle="#9de9ff";g.stroke();
-          g.globalAlpha=contact*.53;
-          g.lineWidth=.016;
-          g.strokeStyle="#b9f1ff";g.stroke();
-        }
-        g.globalAlpha=contact*fade*.6;
-        g.lineWidth=i===0?.008:.0045;
-        g.strokeStyle="#086690";
-        g.stroke();
-        g.lineWidth=i===0?.005:.0039;
-        g.strokeStyle=this.glow;g.globalAlpha=contact*fade;
-        g.stroke();
-      }
-    }
+    this.front(g,still?0:clock,Math.min(.57,radius),1-.76*clamp((pose.scale-1)*2.25));
+    if(still)return;
     const sizeFactor=1-clamp((pose.scale-1)*4);
     if(sizeFactor>0&&t<44){
       for(const d of this.drops){

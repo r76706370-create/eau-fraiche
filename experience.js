@@ -1,7 +1,7 @@
-import {Flacon, ease, step, rest, capTravel} from "./flacon.js?v=41";
-import {Water} from "./water.js?v=41";
-import {duration,unpack,neutral,fitScale,shift} from "./sequence.js?v=41";
-import "./gallery.js?v=41";
+import {Flacon, ease, step, rest, capTravel} from "./flacon.js?v=42";
+import {Water} from "./water.js?v=42";
+import {duration,unpack,neutral,fitScale,shift} from "./sequence.js?v=42";
+import "./gallery.js?v=42";
 
 const $=s=>document.querySelector(s);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -48,13 +48,44 @@ function menu(open){
 }
 $("#menu").onclick=()=>menu(!head.classList.contains("show-menu"));
 document.addEventListener("click",ev=>{if(!ev.target.closest("#menu"))menu(false)});
+// Specular reflections follow the light near the pointer. Touch gets the
+// same optical feedback on contact, without tracking every scroll.
+for(const surface of document.querySelectorAll(".glass")){
+  const light=event=>{
+    if(reduced.matches)return;
+    const rect=surface.getBoundingClientRect();
+    surface.style.setProperty("--light-x",((event.clientX-rect.left)/rect.width*100).toFixed(1)+"%");
+    surface.style.setProperty("--light-y",((event.clientY-rect.top)/rect.height*100).toFixed(1)+"%");
+  };
+  surface.addEventListener("pointerdown",light,{passive:true});
+  surface.addEventListener("pointermove",e=>{if(e.pointerType==="mouse")light(e)},{passive:true});
+  surface.addEventListener("pointerleave",()=>{
+    surface.style.removeProperty("--light-x");surface.style.removeProperty("--light-y");
+  });
+}
+const nav=$("#links");
+let currentSection=-1;
+function placeLens(){
+  const item=links[currentSection];
+  if(!item||!item.offsetWidth)return;
+  nav.style.setProperty("--lens-x",item.offsetLeft+"px");
+  nav.style.setProperty("--lens-y",item.offsetTop+"px");
+  nav.style.setProperty("--lens-w",item.offsetWidth+"px");
+  nav.style.setProperty("--lens-h",item.offsetHeight+"px");
+  nav.classList.add("fitted");
+}
 function updateNav(){
+  const changed=head.classList.contains("scrolled")!==(window.scrollY>35);
   head.classList.toggle("scrolled",window.scrollY>35);
   const position=window.innerHeight*.38;
   let active=0;
   if($("#aroma").getBoundingClientRect().top<=position)active=1;
   if($("#notes").getBoundingClientRect().top<=position)active=2;
-  if($("#gallery").getBoundingClientRect().top<=position||window.scrollY+innerHeight>=document.documentElement.scrollHeight-4)active=3;
+  if($("#gallery").getBoundingClientRect().top<=position)active=3;
+  if($("#wear").getBoundingClientRect().top<=position||window.scrollY+innerHeight>=document.documentElement.scrollHeight-4)active=4;
+  if(currentSection===active&&!changed)return;
+  currentSection=active;
+  placeLens();
   links.forEach((a,i)=>{
     if(i===active)a.setAttribute('aria-current','location');
     else a.removeAttribute("aria-current");
@@ -62,6 +93,8 @@ function updateNav(){
 }
 window.addEventListener("scroll",updateNav,{passive:true});
 updateNav();
+new ResizeObserver(placeLens).observe(nav);
+document.fonts?.ready.then(placeLens);
 document.querySelectorAll(".note").forEach(note=>{
   const btn=note.querySelector("button");
   btn.onclick=()=>btn.setAttribute("aria-expanded",btn.getAttribute("aria-expanded")!=="true");
@@ -145,8 +178,8 @@ class Vapour {
   }
 }
 const vapour=new Vapour(mist);
-const pool=new Water($("#waterline"));
 const waterFilm=$("#water-film");
+const pool=new Water($("#waterline"),waterFilm);
 let detail=1;
 const bottle=new Flacon($("#model"),$("#reflection"));
 const getTime=()=>performance.now()/1000;
@@ -170,7 +203,20 @@ function resize(){
   mist.height=Math.round(2.5*m*dpr);
   wake();
 }
-let idleWater=false, lastRipple=-1;
+let idleWater=false, lastRipple=-1, flowTime=0, flowFrame=-1;
+function paintWater(ms,sceneTime,force=false){
+  const now=ms/1000;
+  // The flow clock is independent of the packaging sequence and its replay.
+  // Native video is shared by the two planes, while the bottle is unthrottled.
+  const still=reduced.matches;
+  const frozen=still||(mode==="intro"&&paused);
+  if(flowFrame>=0&&!frozen)flowTime+=clamp(now-flowFrame,0,.068);
+  flowFrame=now;
+  if(force||now-lastRipple>=.0157||frozen){
+    pool.draw(sceneTime,dimensions,pose,still,flowTime);
+    lastRipple=now;
+  }
+}
 function queueFrame(){
   if(!raf&&visible&&ready&&!document.hidden)raf=requestAnimationFrame(loop);
 }
@@ -206,11 +252,19 @@ function spray(){
   if(!ready)return;
   const now=getTime();
   if(shotTime>=0||now-pressTime<.26)return;
-  if(pose.cap<.96||pose.pump<.92){
+  if(pose.cap<.96||pose.pump<.92||mode==="move"){
     goal(true);
     transition.duration=reduced.matches?0:1.24;
     shotTime=now+(reduced.matches?.02:1.20);
-  }else shotTime=now;
+  }else {
+    if(mode==="intro"){
+      mode="idle";
+      ui(true);
+      displayShot(false);
+      restStart=now;
+    }
+    shotTime=now;
+  }
   wake();
 }
 const hero=$("#flacon"), filmTools=$("#cinema");
@@ -221,6 +275,7 @@ const shotTimeAt = now => clamp(offset + (paused||frozen ? 0 : now-anchor),0,dur
 
 function waterPlayback(){
   if(!visible||document.hidden||reduced.matches||(mode==="intro"&&paused)||$("#viewer").open){
+    flowFrame=-1;
     waterFilm.pause();
   }else{
     waterFilm.muted=true;
@@ -234,9 +289,16 @@ function resizeAfterTransition(){
 }
 function displayShot(enabled){
   const wasShowing=hero.classList.contains("cinematic");
-  if(wasShowing!==enabled)resizeAfterTransition();
+  if(wasShowing!==enabled){
+    resizeAfterTransition();
+    // Safari versions without overflow:clip can scroll a focused child
+    // inside the scene while the main document remains at the top.
+    if(hero.scrollTop)hero.scrollTop=0;
+    if(hero.scrollLeft)hero.scrollLeft=0;
+  }
   hero.classList.toggle("cinematic",enabled);
   head.classList.toggle("projecting",enabled);
+  placeLens();
   if(wasShowing&&!enabled){menu(false);waterStart=getTime()}
   filmTools.inert=!enabled;
   $("#details").inert=enabled;
@@ -265,6 +327,7 @@ function stopAtEnd(){
 function skip(){
   if(!ready){skipRequested=true;return}
   if(mode!=="intro")return;
+  paused=false;waterPlayback();
   goal(false,pose,false,true);
   transition.yaw=pose.yaw+shortest(rest-pose.yaw);
   transition.duration=reduced.matches?0:.94;
@@ -276,10 +339,11 @@ pauseButton.onclick=()=>{if(mode==="intro"||loading)setPaused(!paused)};
 function play(fromStart=false){
   if(!ready)return;
   if(focusMode())focus(false);
+  if(!fromStart&&hero.getBoundingClientRect().top<-1)window.scrollTo({top:0,behavior:reduced.matches?"instant":"smooth"});
   originPose=fromStart?null:{...pose};
   if(!fromStart){paused=false;offset=0}
   mode="intro";anchor=getTime();
-  frozen=document.hidden;
+  frozen=document.hidden||!visible;
   spin=0;tiltSpeed=0;turning=null;
   shotTime=-1;vapour.running=false;
   vapour.update(anchor);
@@ -360,10 +424,7 @@ function loop(ms){
   // flowing while the 3D geometry and controls remain untouched.
   if(idleWater&&dimensions){
     if(reduced.matches||$("#viewer").open)return;
-    if(time-lastRipple>=.016){
-      pool.draw(duration+Math.max(0,time-waterStart),dimensions,pose,false);
-      lastRipple=time;
-    }
+    paintWater(ms,duration+Math.max(0,time-waterStart));
     queueFrame();return;
   }
   const delta=last?clamp(time-last,0,.05):0;
@@ -371,7 +432,7 @@ function loop(ms){
   setPose(time,delta);
   const sceneTime=mode==="intro"?shotTimeAt(time):duration+Math.max(0,time-waterStart);
   dimensions=bottle.render(pose,sceneTime);
-  pool.draw(sceneTime,dimensions,pose,reduced.matches);
+  paintWater(ms,sceneTime,mode==="idle"&&time-restStart<.04);
   if(!stage.classList.contains("loaded"))stage.classList.add("loaded");
   const {width,pump,ground}=dimensions;
   const shadow=stage.querySelector(".shadow");
@@ -393,7 +454,7 @@ function loop(ms){
 }
 
 function begin(ev){
-  if(!ready||ev.button!==0||turning)return;
+  if(!ready||ev.button!==0||turning||ev.isPrimary===false)return;
   ev.preventDefault();
   const t=getTime();
   turning={id:ev.pointerId,el:ev.currentTarget,x:ev.clientX,y:ev.clientY,lastX:ev.clientX,lastY:ev.clientY,
@@ -405,7 +466,9 @@ function drag(ev){
   const d=turning;
   if(!d||d.id!==ev.pointerId)return;
   const dx=ev.clientX-d.x,dy=ev.clientY-d.y;
-  if(!d.moved&&Math.hypot(dx,dy)<4)return;
+  if(!d.moved&&Math.hypot(dx,dy)<(ev.pointerType==="touch"?8:4))return;
+  if(!d.moved&&ev.pointerType==="touch"&&!focusMode()&&Math.abs(dy)>Math.abs(dx)*1.3){d.scroll=true;return}
+  if(d.scroll)return;
   if(!d.moved){
     d.moved=true;
     main.classList.add("grabbed");
@@ -440,7 +503,7 @@ function end(ev){
   turning=null;
   main.classList.remove("grabbed");
   if(getTime()-d.time>.07||reduced.matches)spin=tiltSpeed=0;
-  if(!d.moved&&ev.type==="pointerup"){
+  if(!d.moved&&!d.scroll&&ev.type==="pointerup"){
     if(d.el===nozzle)spray();else setOpen(mode==="intro"?pose.cap<.5:!requested);
   }
   wake();
@@ -489,7 +552,7 @@ function focus(on){
   const label=on?"Закрыть просмотр":"Увеличить флакон";
   expand.setAttribute("aria-label",label);expand.setAttribute("title",label);
   expand.setAttribute("aria-pressed",on);
-  for(const e of [$("#aroma"),$("#notes"),$("#gallery"),$("footer")])e.inert=on;
+  for(const e of [$("#aroma"),$("#notes"),$("#gallery"),$("#wear"),$("footer")])e.inert=on;
   menu(false);wake();
 }
 expand.onclick=()=>focus(!focusMode());
@@ -503,18 +566,22 @@ window.addEventListener("keydown",ev=>{
   }
 });
 const live=new IntersectionObserver(([entry])=>{
-  visible=entry.isIntersecting;waterPlayback();
+  visible=entry.isIntersecting;suspend(document.hidden||!visible);waterPlayback();
   if(visible)wake();
 });
 live.observe(stage);
 document.addEventListener("visibilitychange",()=>{
-  suspend(document.hidden);waterPlayback();
+  suspend(document.hidden||!visible);waterPlayback();
   if(document.hidden){closure.pause();spritz.pause()}
   else wake();
 });
 $("#viewer").addEventListener("toggle",()=>{waterPlayback();wake()});
 $("#viewer").addEventListener("close",()=>{waterPlayback();wake()});
 reduced.addEventListener?.("change",()=>{waterPlayback();wake()});
+// iOS can require a gesture for inline playback in low power mode.
+document.addEventListener("pointerdown",()=>{
+  if(waterFilm.paused&&visible)waterPlayback();
+},{passive:true});
 new ResizeObserver(resize).observe(stage);
 window.addEventListener("resize",()=>{resize();updateNav()});
 await bottle.prepare();

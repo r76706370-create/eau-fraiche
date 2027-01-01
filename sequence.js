@@ -1,4 +1,4 @@
-import {rest, step, capTravel} from "./flacon.js?v=41";
+import {rest, step, capTravel} from "./flacon.js?v=42";
 
 export const duration = 40;
 export const neutral = {

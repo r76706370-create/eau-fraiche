@@ -42,7 +42,7 @@ nav a[aria-current]:after,nav a:hover:after,.return:hover:after{transform:scaleX
 #menu{display:none}
 .hero{
   --model-x:70.25%;--model-y:49.9%;--unit:min(55svh,45vw);--bottom:4.7%;
-  position:relative;isolation:isolate;width:100%;height:100svh;min-height:615px;overflow:hidden;
+  position:relative;isolation:isolate;width:100%;height:100svh;min-height:615px;overflow:hidden;overflow:clip;
   background:linear-gradient(115deg,#effbff 0%,#d1efff 49%,#74c5ed);scroll-margin-top:0
 }
 .stage{
@@ -388,7 +388,7 @@ html:has(#viewer[open]){overflow:hidden}
 .cinematic .veil{opacity:0}
 .hero:after{content:"";position:absolute;inset:auto 0 0;height:12%;pointer-events:none;z-index:1;
   background:linear-gradient(transparent,rgba(209,243,255,.16) 33%,rgba(228,248,255,.74))}
-#waterline{width:250%;height:169%;left:-75%;top:-22%}
+#waterline{width:250%;height:106%;left:-75%;top:45%}
 #skip,.rotate-hint,.down{color:#041e31;text-shadow:0 1px 5px white,0 0 14px #fff}
 #skip{padding:0 8px}
 #skip:before{content:"";position:absolute;inset:-8px -26px;z-index:-1;background:radial-gradient(ellipse,#effbfff2,#e3f7ff99 46%,transparent 73%)}

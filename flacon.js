@@ -1,5 +1,5 @@
-import { SurfaceRenderer } from './draw.js?v=41';
-import { materials } from './materials.js?v=41';
+import { SurfaceRenderer } from './draw.js?v=42';
+import { materials } from './materials.js?v=42';
 const {sin,cos,abs,PI}=Math;
 const half=PI/2;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -18,7 +18,7 @@ function frame(yaw,pitch,scale,shift,dx=0){
     return [dx+scale*(ca*x+sa*z),shift+scale*(cb*y+sb*depth),scale*(cb*depth-sb*y)];
   };
 }
-function glassShell(g,p,m,cap,y1,y2,angle){
+function glassShell(g,p,m,cap,y1,y2,angle,open){
   const D=.157, W=.5;
   const edge=cap?m.capEdge:m.edge, curve=cap?m.capProfile:m.bodyProfile;
   const fore=cap?m.cap:m.front, aft=cap?m.cap:m.back;
@@ -34,8 +34,13 @@ function glassShell(g,p,m,cap,y1,y2,angle){
       edge,light,1,1.5,0,v0,1,v1);
   }
   const w1=W-curve[0][1],w2=W-curve[curve.length-1][1];
-  g.quad(p(-w1,y1,-D),p(w1,y1,-D),p(w1,y1,D),p(-w1,y1,D),cap?m.top:m.shoulder,1.08,.98);
-  g.quad(p(-w2,y2,D),p(w2,y2,D),p(w2,y2,-D),p(-w2,y2,-D),m.top,.86,.96);
+  if(cap||open)g.quad(p(-w1,y1,-D),p(w1,y1,-D),p(w1,y1,D),p(-w1,y1,D),cap?m.top:m.shoulder,1.08,.98);
+  if(!cap||open)g.quad(p(-w2,y2,D),p(w2,y2,D),p(w2,y2,-D),p(-w2,y2,-D),m.top,.86,.96);
+  // The narrow metal collar wraps the seam and stays on the bottle.
+  if(!cap){
+    const x=side*.499, z=side*D;
+    g.quad(p(x,y1,z),p(x,y1,-z),p(x,y1+.015,-z),p(x,y1+.015,z),m.chrome,.95,1,1.3);
+  }
   const sign=cos(angle)>=0?1:-1;
   const z=D*sign, w=W*sign;
   const diffuse=1-.155*Math.pow(abs(sin(angle)),2);
@@ -177,24 +182,38 @@ export class Flacon {
   }
   render(s,time) {
     const m=this.maps, g=this.g;
-    const p=frame(s.yaw,s.tilt,s.scale,s.dy);
-    const ground=s.dy+s.scale*(.75*cos(s.tilt)+.157*abs(sin(s.tilt)));
+    // Bound the *projected* glass, including both far corners. The
+    // side view takes up more vertical room when the lens looks upward.
+    const zRadius=.5*abs(sin(s.yaw))+.157*abs(cos(s.yaw));
+    const height=1.5+capTravel*s.cap;
+    const projected=height*cos(s.tilt)+2*zRadius*abs(sin(s.tilt));
+    const scale=s.scale*Math.min(1,(height+.026)/projected);
+    const dy=s.dy-.5*(s.scale-scale)*capTravel*s.cap;
+    const p=frame(s.yaw,s.tilt,scale,dy);
+    const ground=dy+scale*(.75*cos(s.tilt)+zRadius*abs(sin(s.tilt)));
     const floorY=mix(ground,.765,s.boxOpacity);
     g.start(time,s.yaw,floorY);
     if(s.boxOpacity>0)carton(g,m,s,true);
     let pump={hit:[0,-.55],origin:[0,-.56],direction:.4};
     if(s.boxOpacity<1||s.flap>.1){
       pipe(g,p,m,pumpTravel*s.pump);
-      glassShell(g,p,m,false,-.31,.75,s.yaw);
-      pump=chrome(g,m,s.yaw,s.tilt,s.scale,s.dy,s.pump,s.press);
-      const angle=s.yaw-.28*s.cap;
-      const pc=frame(angle,s.tilt-.05*s.cap,s.scale,s.dy-capTravel*s.cap*s.scale);
-      glassShell(g,pc,m,true,-.751,-.309,angle);
+      // The meeting plane separates two convex pieces. Its normal tells
+      // us which piece occludes the other, including in the Canvas path.
+      // Suppress both internal planes when the cap is seated.
+      const unlocked=step(s.cap,.07,.87);
+      const angle=s.yaw-.28*unlocked;
+      const pc=frame(angle,s.tilt-.05*unlocked,scale,dy-capTravel*s.cap*scale);
+      const body=()=>glassShell(g,p,m,false,-.310,.75,s.yaw,s.cap>.001);
+      const cap=()=>glassShell(g,pc,m,true,-.751,-.310,angle,s.cap>.001);
+      if(s.tilt>=0)body();
+      pump=chrome(g,m,s.yaw,s.tilt,scale,dy,s.pump,s.press);
+      cap();
+      if(s.tilt<0)body();
     }
     if(s.boxOpacity>0)carton(g,m,s,false);
     g.finish();
     const span=abs(cos(s.yaw))+.315*abs(sin(s.yaw));
-    return {pump,ground:floorY,width:mix(span*s.scale,1.06,s.boxOpacity)};
+    return {pump,ground:floorY,width:mix(span*scale,1.06,s.boxOpacity)};
   }
 }
 

@@ -36,7 +36,7 @@ export async function materials(){
     capProfile.push([p,0],[p+.05,0],[p+.14,.023]);
   }
   capProfile[capProfile.length-1]=[.959,.014];
-  capProfile.push([.985,.012],[1,.021]);
+  capProfile.push([.985,.004],[1,0]);
   m.bodyProfile=bodyProfile;
   m.capProfile=capProfile;
   function crystal(cap,back=false){

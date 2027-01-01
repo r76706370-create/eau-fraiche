@@ -7,23 +7,26 @@
   <meta name="description" content="Рассмотрите флакон Versace Man Eau Fraîche в 3D и узнайте, как раскрываются белый лимон, карамбола, листья кедра и мускус.">
   <meta name="theme-color" content="#d7f0fc">
   <link rel="icon" href="crystal.svg" type="image/svg+xml">
-  <link rel="preload" href="CormorantGaramond_400Regular.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="AurachHeavy.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="current.webp" as="image" fetchpriority="high">
   <link rel="preload" href="crystal.webp" as="image" fetchpriority="high">
   <link rel="preload" href="aqua.webp" as="image">
-  <link rel="stylesheet" href="style.css?v=41">
-  <script type="module" src="experience.js?v=41"></script>
+  <link rel="stylesheet" href="style.css?v=42">
+  <link rel="stylesheet" href="verre.css?v=42">
+  <script type="module" src="experience.js?v=42"></script>
 </head>
 <body>
   <header id="masthead" class="projecting">
     <a class="wordmark" href="#flacon" aria-label="Versace, к флакону">VERSACE</a>
-    <nav id="links" aria-label="Разделы сайта">
+    <nav class="glass" id="links" aria-label="Разделы сайта">
       <a href="#flacon" aria-current="location">Флакон</a>
       <a href="#aroma">Об аромате</a>
       <a href="#notes">Ноты</a>
       <a href="#gallery">Галерея</a>
+      <a href="#wear">На коже</a>
+      <span class="lens" aria-hidden="true"></span>
     </nav>
-    <div class="top-tools">
+    <div class="top-tools glass">
       <button id="sound" type="button" aria-pressed="false" aria-label="Включить звук">
         <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
         <span id="sound-title">Звук выкл.</span>
@@ -50,33 +53,39 @@
         <button id="pump" aria-label="Нажать на дозатор и распылить аромат" title="Распылить аромат">
           <span class="pump-label" aria-hidden="true">Распылить</span>
         </button>
-        <span class="sr" id="instruction">Проведите по флакону или используйте клавиши со стрелками для поворота. Клавиша Ввод собирает или разбирает флакон. Пробел распыляет аромат.</span>
+        <span class="sr" id="instruction">Ведите по флакону влево или вправо для поворота. В увеличенном режиме можно менять наклон. С клавиатуры используйте стрелки. Клавиша Ввод собирает или разбирает флакон. Пробел распыляет аромат.</span>
         <div class="sr" role="status" id="status"></div>
       </div>
-      <div id="cinema" class="film-tools" role="group" aria-label="Показ флакона">
+      <div id="cinema" class="film-tools glass" role="group" aria-label="Показ флакона">
         <button type="button" class="circle" id="pause" aria-label="Приостановить показ" title="Пауза">
           <svg class="pause-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.25 5.75v12.5M15.75 5.75v12.5"/></svg>
           <svg class="play-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></svg>
         </button>
-        <button type="button" id="skip">Пропустить</button>
+        <button type="button" id="skip">Пропустить
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 5 7 7-7 7M18 5v14"/></svg>
+        </button>
       </div>
       <div class="intro" id="details">
         <div class="heading">
           <p class="kicker">Versace Man</p>
-          <h1 lang="fr">Eau <span>Fraîche</span></h1>
+          <h1 lang="fr"><img src="signature.svg" alt="Eau Fraîche" width="1094" height="218"></h1>
           <p class="volume">Туалетная вода <span></span> 100 мл</p>
           <button type="button" id="cover-photo" class="cover-photo" aria-haspopup="dialog">
             <img src="mare.webp" alt="Eau Fraîche, лимон и карамбола у бирюзового моря" width="1881" height="836" decoding="async">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.4 15.4 5.1 5.1M7.5 10.5h6M10.5 7.5v6"/></svg>
           </button>
         </div>
-        <div class="actions">
+        <div class="actions glass" role="group" aria-label="Управление флаконом">
           <button type="button" class="primary" id="explode" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5L2 7Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg>
             <span>Разобрать флакон</span>
           </button>
           <button type="button" class="circle" id="replay" aria-label="Повторить распаковку" title="Повторить распаковку">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.15 10a8.1 8.1 0 1 1 1.16 6.46M4 4.8V10h5.25"/></svg>
+          </button>
+          <button id="expand" class="circle" aria-pressed="false" aria-label="Увеличить флакон" title="Увеличить флакон">
+            <svg class="open-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9V3.5H9M15 3.5h5.5V9M20.5 15v5.5H15M9 20.5H3.5V15"/></svg>
+            <svg class="close-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg>
           </button>
         </div>
       </div>
@@ -89,25 +98,27 @@
           <text x="23" y="13.8" text-anchor="middle" fill="currentColor" stroke="none" font-family="Arial, sans-serif" font-size="14">360°</text>
           <path d="M6 13.5c-10 5.2 1 10.1 16.8 10.1 14 0 27.1-4.3 17.4-10M18.5 20.25l4.3 3.35-4.5 3.2"/>
         </svg>
-        <span>Потяните, чтобы вращать</span>
+        <span>Вращайте флакон</span>
       </div>
-      <button id="expand" class="circle" aria-pressed="false" aria-label="Увеличить флакон" title="Увеличить флакон">
-        <svg class="open-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9V3.5H9M15 3.5h5.5V9M20.5 15v5.5H15M9 20.5H3.5V15"/></svg>
-        <svg class="close-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg>
-      </button>
     </section>
     <section class="story" id="aroma" aria-labelledby="story-title">
       <div class="story-photo"><img loading="lazy" src="costa.webp" alt="Ветка лимонного дерева над залитым солнцем морем" width="1254" height="1254"></div>
       <div class="story-text reveal">
         <p class="kicker">Об аромате</p>
-        <h2 id="story-title">Свежесть<br>Средиземноморья</h2>
-        <p>В первые секунды Eau Fraîche напоминает запах свежесрезанной лимонной цедры. За ней проступает сочная карамбола с лёгкой кислинкой.</p>
-        <p>Цитрусы уступают место зелени кедра и пряному шалфею. Ближе к коже остаётся мягкий древесный шлейф с тёплой амброй и мускусом.</p>
+        <h2 id="story-title">Лимонная цедра<br>и тёплое дерево</h2>
+        <p>Если согнуть полоску лимонной кожуры, в воздухе на секунду повиснут мельчайшие капли масла. С такого терпкого, искристого запаха начинается Eau Fraîche. Рядом с лимоном слышна карамбола, свежая и чуть кислая.</p>
+        <p>Чуть позже сквозь цитрусы проступает знакомый запах растёртого между пальцами тархуна. В шлейфе остаются сухая древесина платана и тёплый мускус.</p>
+        <dl class="facts">
+          <div><dt>Парфюмер</dt><dd>Оливье Кресп</dd></div>
+          <div><dt>Год выпуска</dt><dd>2006</dd></div>
+          <div><dt>Семейство</dt><dd>Древесный, ароматический</dd></div>
+          <div><dt>Концентрация</dt><dd lang="fr">Eau de Toilette</dd></div>
+        </dl>
       </div>
     </section>
     <section class="composition" id="notes" aria-labelledby="notes-title">
       <div class="section-title reveal">
-        <p class="kicker">Композиция</p>
+        <p class="kicker">Как меняется аромат</p>
         <h2 id="notes-title">Пирамида нот</h2>
       </div>
       <div class="ingredients">
@@ -115,26 +126,29 @@
           <div class="photo"><img alt="Лимон и ломтик карамболы" loading="lazy" src="notes.webp" width="1672" height="941"></div>
           <button class="note-toggle" aria-expanded="false" aria-controls="top-notes"><span>Верхние ноты</span><i></i></button>
           <p>Белый лимон, розовое дерево, карамбола</p>
-          <div class="more" id="top-notes"><p>Кислинка карамболы усиливает прохладу лимона, а розовое дерево добавляет едва уловимую пряность.</p></div>
+          <div class="more" id="top-notes"><p>Карамбола пахнет зелёным яблоком и недозрелой грушей. На этом фоне отчётливее слышна горчинка лимонной корки. Розовое дерево добавляет пряный оттенок.</p></div>
         </article>
         <article class="note reveal">
           <div class="photo"><img alt="Свежие листья шалфея в каплях росы" loading="lazy" src="notes.webp" width="1672" height="941"></div>
           <button class="note-toggle" aria-expanded="false" aria-controls="heart-notes"><span>Ноты сердца</span><i></i></button>
           <p>Эстрагон, листья кедра, мускатный шалфей</p>
-          <div class="more" id="heart-notes"><p>Эстрагон даёт лёгкую травяную горчинку. К ней присоединяются сухая хвоя кедра и бархатистый шалфей.</p></div>
+          <div class="more" id="heart-notes"><p>У эстрагона есть тонкая анисовая нота. Листья кедра придают ей хвойную свежесть, а мускатный шалфей напоминает сухие травы на солнце.</p></div>
         </article>
         <article class="note reveal">
           <div class="photo"><img alt="Золотистый янтарь на светлой древесине" loading="lazy" src="notes.webp" width="1672" height="941"></div>
           <button class="note-toggle" aria-expanded="false" aria-controls="base-notes"><span>Базовые ноты</span><i></i></button>
           <p>Мускус, амбра, древесина платана</p>
-          <div class="more" id="base-notes"><p>На коже проступает тёплый амбровый оттенок. Мускус смягчает сухое звучание платана и делает шлейф нежнее.</p></div>
+          <div class="more" id="base-notes"><p>Платан даёт сухой древесный запах, похожий на свежую стружку. Амбра делает его теплее, а мягкая мускусная нота дольше всего ощущается у самой кожи.</p></div>
         </article>
       </div>
     </section>
     <section class="gallery" id="gallery" aria-labelledby="gallery-title">
-      <div class="section-title reveal">
-        <p class="kicker">Галерея</p>
-        <h2 id="gallery-title">Свет и стекло</h2>
+      <div class="gallery-lead reveal">
+        <div>
+          <p class="kicker">Галерея</p>
+          <h2 id="gallery-title">Свет и стекло</h2>
+        </div>
+        <p>Спереди стекло почти бесцветное. Стоит повернуть флакон, и по краям проступают густые бирюзовые полосы. Рельеф идёт по бокам, огибает основание и продолжается на прозрачной крышке. За ней виден серебристый распылитель.</p>
       </div>
       <div class="stills">
         <button class="still reveal" type="button" aria-haspopup="dialog">
@@ -155,13 +169,23 @@
         </button>
       </div>
     </section>
+    <section id="wear" class="wear reveal" aria-labelledby="wear-title">
+      <div>
+        <p class="kicker">На коже</p>
+        <h2 id="wear-title">Когда носить<br>Eau Fraîche</h2>
+      </div>
+      <div>
+        <p>Утром в жаркий день особенно хорошо слышны лимон и зелень. К вечеру ближе к коже остаётся спокойный древесный запах. Для офиса попробуйте начать с одного распыления.</p>
+        <p>Чтобы познакомиться с ароматом, нанесите его на запястье и дайте высохнуть. Вернитесь к нему через полчаса, а потом ещё раз к концу дня. Так проще заметить, как меняются ноты.</p>
+      </div>
+    </section>
   </main>
   <dialog id="viewer" aria-label="Фотографии флакона">
-    <button class="circle" id="dismiss" type="button" aria-label="Закрыть фотографию" autofocus>
+    <button class="circle glass" id="dismiss" type="button" aria-label="Закрыть фотографию" autofocus>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg>
     </button>
     <div id="large-photo"></div>
-    <div class="thumbs" id="thumbs" role="group" aria-label="Выбрать фотографию"></div>
+    <div class="thumbs glass" id="thumbs" role="group" aria-label="Выбрать фотографию"></div>
     <div class="sr" id="photo-status" role="status"></div>
   </dialog>
   <footer>
